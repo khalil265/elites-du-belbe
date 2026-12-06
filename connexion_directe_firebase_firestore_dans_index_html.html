@@ -1,0 +1,3127 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Les Élites du Bëlbë — Gestion &amp; Suivi Sécurisé des Cotisations</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & Cinzel (Royal Serif) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800;900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <!-- SheetJS (xlsx) pour import/export Excel -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+  <!-- QRCode.js pour génération QR dynamique si aucune image importée -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Firebase SDK (Cloud Firestore + Auth) -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, getDoc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    window.__firebaseSDK = {
+      initializeApp,
+      getAuth,
+      signInAnonymously,
+      signInWithCustomToken,
+      getFirestore,
+      doc,
+      getDoc,
+      setDoc,
+      onSnapshot
+    };
+    window.dispatchEvent(new Event('firebase-sdk-ready'));
+  </script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            royal: ['Cinzel', 'serif'],
+          },
+          colors: {
+            royal: {
+              950: '#070709',
+              900: '#0D0D11',
+              800: '#15151C',
+              700: '#1F1F29',
+              600: '#2B2B38',
+            },
+            gold: {
+              100: '#FDF6D8',
+              200: '#F9E79F',
+              300: '#F3D06B',
+              400: '#E5B83B',
+              500: '#D4AF37',
+              600: '#B8860B',
+              700: '#8C6200',
+            },
+            wave: '#1DC4FF',
+            om: '#FF7900',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    html, body {
+      font-family: 'Inter', sans-serif;
+      background-color: #f4f3ef;
+      color: #111116;
+      max-width: 100vw;
+      overflow-x: hidden;
+    }
+    .royal-damask-bg {
+      background-color: #0B0B0E;
+      background-image:
+        radial-gradient(circle at 20% 20%, rgba(212, 175, 55, 0.14) 0%, transparent 45%),
+        radial-gradient(circle at 80% 30%, rgba(243, 208, 107, 0.10) 0%, transparent 40%),
+        repeating-linear-gradient(45deg, rgba(212, 175, 55, 0.03) 0px, rgba(212, 175, 55, 0.03) 2px, transparent 2px, transparent 10px);
+    }
+    .gold-gradient-text {
+      background: linear-gradient(135deg, #F9E79F 0%, #D4AF37 50%, #B8860B 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .gold-border-glow {
+      box-shadow: 0 0 25px rgba(212, 175, 55, 0.18);
+    }
+    button, [role="button"], select, input[type="text"], input[type="number"], input[type="tel"], input[type="password"], textarea {
+      touch-action: manipulation;
+    }
+    @media (max-width: 1024px) {
+      .tab-view {
+        max-width: 100%;
+        overflow-x: clip;
+      }
+    }
+    .custom-scrollbar::-webkit-scrollbar {
+      height: 8px;
+      width: 8px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-track {
+      background: #eceae4;
+      border-radius: 8px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+      background: #c5b378;
+      border-radius: 8px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+      background: #9f8434;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-gold-500 selection:text-royal-950">
+
+  <!-- Toast Notification Container -->
+  <div id="toastContainer" class="fixed bottom-4 inset-x-3 sm:inset-x-auto sm:right-4 z-50 flex flex-col gap-2 max-w-sm w-auto sm:w-full pointer-events-none"></div>
+
+  <!-- Top Security Status Bar -->
+  <div class="bg-royal-950 text-gold-200 border-b border-gold-600/30 text-[11px] sm:text-xs py-2 px-3 sm:px-6">
+    <div class="max-w-7xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="inline-flex items-center gap-1 text-emerald-400 font-semibold shrink-0">
+          <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
+          <span>Sécurité 100% Active</span>
+        </span>
+        <span class="text-gold-600/60">•</span>
+        <span id="cloudSyncBadge" class="inline-flex items-center gap-1 text-sky-300 font-semibold shrink-0">
+          <i data-lucide="cloud" class="w-3.5 h-3.5"></i>
+          <span>Cloud Sync</span>
+        </span>
+        <span class="text-gold-600/60 hidden md:inline">•</span>
+        <span class="text-slate-400 hidden md:inline truncate">Source : Cotisations_Les_Elites_du_Belbe_3.xlsx • SHA-256 • Anti-Doublon TXN</span>
+      </div>
+      <div class="flex items-center justify-between sm:justify-end gap-2 sm:gap-3">
+        <span id="securityRoleBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-royal-800 border border-gold-500/30 text-gold-300 font-semibold text-[11px] truncate">
+          <i data-lucide="lock" class="w-3 h-3 text-amber-400 shrink-0"></i>
+          <span class="truncate">Mode Visiteur : Consultation &amp; Paiement</span>
+        </span>
+        <button id="headerAuthBtn" onclick="toggleAdminAuthModal()" class="inline-flex items-center gap-1 px-3 py-1.5 sm:py-1 rounded-full bg-gold-500 hover:bg-gold-400 text-royal-950 font-bold text-[11px] sm:text-xs transition cursor-pointer shrink-0">
+          <i data-lucide="key-round" class="w-3 h-3"></i>
+          <span>Connexion Admin</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top Navigation Header (Royal Black & Gold Theme) -->
+  <header class="royal-damask-bg text-white shadow-xl border-b border-gold-500/30 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-3 sm:py-3.5">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 sm:gap-4">
+        <!-- Brand Identity with Official Royal Crest SVG -->
+        <div class="flex items-center gap-3 sm:gap-3.5 min-w-0">
+          <div id="headerLogoContainer" class="w-12 h-12 sm:w-16 sm:h-16 rounded-2xl bg-royal-950 border-2 border-gold-500/70 p-1 shadow-lg gold-border-glow shrink-0 flex items-center justify-center overflow-hidden">
+            <img id="headerCustomLogoImg" src="" alt="Logo Les Élites du Bëlbë" class="hidden w-full h-full object-cover rounded-xl" />
+            <svg id="headerDefaultLogoSvg" viewBox="0 0 120 120" class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <linearGradient id="royalGold" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#FFF2B2"/>
+                  <stop offset="45%" stop-color="#D4AF37"/>
+                  <stop offset="100%" stop-color="#8C6200"/>
+                </linearGradient>
+                <radialGradient id="darkBg" cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stop-color="#1D1A12"/>
+                  <stop offset="100%" stop-color="#050507"/>
+                </radialGradient>
+              </defs>
+              <rect width="120" height="120" rx="18" fill="url(#darkBg)"/>
+              <path d="M32 88 C15 72, 14 44, 28 26 C22 44, 24 68, 38 82 Z" fill="url(#royalGold)"/>
+              <path d="M88 88 C105 72, 106 44, 92 26 C98 44, 96 68, 82 82 Z" fill="url(#royalGold)"/>
+              <path d="M36 33 L32 18 L47 26 L60 12 L73 26 L88 18 L84 33 Z" fill="url(#royalGold)" stroke="#FFF2B2" stroke-width="0.8"/>
+              <rect x="37" y="34" width="46" height="4" rx="2" fill="url(#royalGold)"/>
+              <circle cx="60" cy="23" r="2.2" fill="#FFFFFF"/>
+              <circle cx="46" cy="28" r="1.5" fill="#FFFFFF"/>
+              <circle cx="74" cy="28" r="1.5" fill="#FFFFFF"/>
+              <text x="60" y="58" text-anchor="middle" font-family="Cinzel, serif" font-weight="900" font-size="20" fill="url(#royalGold)" letter-spacing="1">EB</text>
+              <path d="M60 83 L60 72 M60 77 L53 71 M60 76 L67 71" stroke="url(#royalGold)" stroke-width="2" stroke-linecap="round"/>
+              <ellipse cx="60" cy="68" rx="14" ry="6" fill="url(#royalGold)" opacity="0.9"/>
+              <path d="M22 87 Q60 96 98 87 L95 96 Q60 105 25 96 Z" fill="url(#royalGold)"/>
+              <text x="60" y="94" text-anchor="middle" font-family="Inter, sans-serif" font-weight="800" font-size="6.2" fill="#09090B">LES ÉLITES DU BËLBË</text>
+            </svg>
+          </div>
+
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+              <h1 id="headerGroupNameDisplay" class="font-royal text-base sm:text-2xl font-extrabold tracking-wide gold-gradient-text truncate">
+                LES ÉLITES DU BËLBË
+              </h1>
+              <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] sm:text-xs font-bold bg-gold-500/20 text-gold-200 border border-gold-400/40 shrink-0">
+                500 FCFA / mois
+              </span>
+            </div>
+            <p id="headerGroupMottoDisplay" class="text-xs sm:text-sm text-gold-200/90 italic font-medium truncate">« Une seule famille, une grande force. »</p>
+            <p class="text-[11px] text-slate-400 hidden sm:block">Suivi Officiel des Cotisations • Déc. 2025 – Nov. 2026 (Éd. 3)</p>
+          </div>
+        </div>
+
+        <!-- Excel Sync & Quick Actions -->
+        <div class="flex flex-wrap items-center gap-2">
+          <input type="file" id="excelFileInput" accept=".xlsx, .xls" class="hidden" onchange="handleExcelImport(event)" />
+          
+          <button id="headerImportBtn" onclick="requireAdminAction(() => document.getElementById('excelFileInput').click())" class="admin-only-control hidden inline-flex items-center gap-1.5 px-3 py-2.5 sm:py-2 rounded-xl bg-royal-800 hover:bg-royal-700 border border-gold-500/30 text-gold-100 text-xs sm:text-sm font-medium transition cursor-pointer">
+            <i data-lucide="upload" class="w-4 h-4 text-gold-400"></i>
+            <span>Importer Excel</span>
+          </button>
+
+          <button onclick="exportToExcel()" class="inline-flex items-center gap-1.5 px-3.5 py-2.5 sm:py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-semibold shadow-sm transition cursor-pointer">
+            <i data-lucide="download" class="w-4 h-4"></i>
+            <span>Exporter .xlsx</span>
+          </button>
+
+          <button id="headerConfigBtn" onclick="openConfigModal()" class="admin-only-control hidden inline-flex items-center gap-1.5 px-3 py-2.5 sm:py-2 rounded-xl bg-gold-500/15 hover:bg-gold-500/25 border border-gold-400/40 text-gold-200 text-xs sm:text-sm font-semibold transition cursor-pointer">
+            <i data-lucide="settings" class="w-4 h-4 text-gold-400"></i>
+            <span>Logo, QR &amp; Profil Admin</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Navigation Tabs -->
+      <nav class="flex items-center gap-1.5 sm:gap-2 mt-3 sm:mt-4 pt-2.5 sm:pt-3 border-t border-gold-500/20 overflow-x-auto custom-scrollbar pb-1" aria-label="Navigation principale">
+        <button onclick="switchTab('dashboard')" id="tab-dashboard" class="tab-btn active flex items-center gap-2 px-3.5 py-2.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold bg-gradient-to-r from-gold-400 to-gold-500 text-royal-950 shadow-sm transition whitespace-nowrap cursor-pointer shrink-0">
+          <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+          <span>Espace Membre &amp; Suivi</span>
+        </button>
+        <button onclick="switchTab('payment')" id="tab-payment" class="tab-btn flex items-center gap-2 px-3.5 py-2.5 sm:py-2 rounded-xl text-xs sm:text-sm font-medium text-gold-100/80 hover:bg-white/10 transition whitespace-nowrap cursor-pointer shrink-0">
+          <i data-lucide="qr-code" class="w-4 h-4 text-wave"></i>
+          <span>Payer &amp; Scanner QR (Wave / OM)</span>
+          <span class="hidden sm:inline px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-wave/20 text-wave border border-wave/30">Auto-Pointage</span>
+        </button>
+        <button onclick="switchTab('table')" id="tab-table" class="tab-btn flex items-center gap-2 px-3.5 py-2.5 sm:py-2 rounded-xl text-xs sm:text-sm font-medium text-gold-100/80 hover:bg-white/10 transition whitespace-nowrap cursor-pointer shrink-0">
+          <i data-lucide="table" class="w-4 h-4"></i>
+          <span>Feuille de Pointage (<span id="nav-member-count">36</span>/50)</span>
+        </button>
+        <button onclick="switchTab('analytics')" id="tab-analytics" class="tab-btn flex items-center gap-2 px-3.5 py-2.5 sm:py-2 rounded-xl text-xs sm:text-sm font-medium text-gold-100/80 hover:bg-white/10 transition whitespace-nowrap cursor-pointer shrink-0">
+          <i data-lucide="shield" class="w-4 h-4 text-emerald-400"></i>
+          <span>Synthèse &amp; Audit Sécurité</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-5 sm:space-y-6">
+
+    <!-- KPI Summary Cards -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <div class="bg-white rounded-2xl p-4 sm:p-5 border border-gold-500/25 shadow-sm flex items-start justify-between">
+        <div>
+          <p class="text-xs font-bold text-slate-500 uppercase tracking-wider">Membres Inscrits</p>
+          <div class="mt-1.5 flex items-baseline gap-1.5">
+            <span id="kpi-members-count" class="text-2xl sm:text-3xl font-extrabold text-royal-900">36</span>
+            <span class="text-xs sm:text-sm font-medium text-slate-400">/ 50</span>
+          </div>
+          <p class="mt-1 text-xs text-slate-500">Famille Les Élites du Bëlbë</p>
+        </div>
+        <div class="w-10 h-10 rounded-xl bg-royal-900 text-gold-400 flex items-center justify-center shrink-0 border border-gold-500/30">
+          <i data-lucide="users" class="w-5 h-5"></i>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl p-4 sm:p-5 border border-gold-500/25 shadow-sm flex items-start justify-between">
+        <div>
+          <p class="text-xs font-bold text-slate-500 uppercase tracking-wider">Total Encaissé</p>
+          <div class="mt-1.5 flex items-baseline gap-1">
+            <span id="kpi-total-collected" class="text-2xl sm:text-3xl font-extrabold text-emerald-600">0</span>
+            <span class="text-xs font-bold text-emerald-600">FCFA</span>
+          </div>
+          <p id="kpi-total-target" class="mt-1 text-xs text-slate-500">Sur 216 000 FCFA attendus</p>
+        </div>
+        <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0 border border-emerald-200">
+          <i data-lucide="wallet" class="w-5 h-5"></i>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl p-4 sm:p-5 border border-gold-500/25 shadow-sm flex items-start justify-between">
+        <div>
+          <p class="text-xs font-bold text-slate-500 uppercase tracking-wider">Recouvrement</p>
+          <div class="mt-1.5 flex items-baseline gap-1">
+            <span id="kpi-recovery-rate" class="text-2xl sm:text-3xl font-extrabold text-gold-600">0%</span>
+          </div>
+          <div class="mt-2 w-full bg-slate-100 rounded-full h-1.5 overflow-hidden">
+            <div id="kpi-recovery-bar" class="bg-gradient-to-r from-gold-600 to-gold-400 h-1.5 rounded-full transition-all duration-500" style="width: 0%"></div>
+          </div>
+        </div>
+        <div class="w-10 h-10 rounded-xl bg-gold-100 text-gold-700 flex items-center justify-center shrink-0 border border-gold-300">
+          <i data-lucide="trending-up" class="w-5 h-5"></i>
+        </div>
+      </div>
+
+      <div onclick="switchTab('payment')" class="bg-white rounded-2xl p-4 sm:p-5 border border-gold-500/25 shadow-sm flex items-start justify-between cursor-pointer hover:border-gold-500 transition group">
+        <div class="min-w-0 pr-2">
+          <p class="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1">
+            <span>QR &amp; Réception</span>
+            <i data-lucide="external-link" class="w-3 h-3 text-gold-600"></i>
+          </p>
+          <div class="mt-1.5 space-y-1">
+            <div class="flex items-center gap-1.5 text-xs font-semibold text-slate-800 truncate">
+              <span class="w-2 h-2 rounded-full bg-wave shrink-0"></span>
+              <span>Wave :</span>
+              <span id="kpi-wave-num" class="font-mono text-slate-600">77 392 06 33</span>
+            </div>
+            <div class="flex items-center gap-1.5 text-xs font-semibold text-slate-800 truncate">
+              <span class="w-2 h-2 rounded-full bg-om shrink-0"></span>
+              <span>OM :</span>
+              <span id="kpi-om-num" class="font-mono text-slate-600">77 392 06 33</span>
+            </div>
+          </div>
+        </div>
+        <div class="w-10 h-10 rounded-xl bg-royal-900 text-gold-400 flex items-center justify-center shrink-0 border border-gold-500/30">
+          <i data-lucide="qr-code" class="w-5 h-5"></i>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- TAB 1: ESPACE MEMBRE & SUIVI INDIVIDUEL                             -->
+    <!-- =================================================================== -->
+    <div id="view-dashboard" class="tab-view space-y-6">
+      <!-- Search & Filter Bar -->
+      <div class="bg-white rounded-2xl p-4 sm:p-6 border border-gold-500/25 shadow-sm">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div>
+            <h2 class="text-base sm:text-lg font-extrabold text-royal-900 flex items-center gap-2">
+              <i data-lucide="search" class="w-5 h-5 text-gold-600"></i>
+              <span>Vérifier l'état de cotisation d'un membre</span>
+            </h2>
+            <p class="text-xs sm:text-sm text-slate-500 mt-0.5">Recherchez par nom, prénom, numéro de téléphone ou localité (Thiès, Fass Boye, Yeumbeul, Tivaoune, Saint-Louis...)</p>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 w-full lg:w-auto">
+            <div class="relative sm:col-span-1 md:w-64 lg:w-72">
+              <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+              <input type="text" id="memberSearchInput" oninput="filterMemberCards()" placeholder="Nom, prénom, tél, ville..." class="w-full pl-10 pr-9 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-gold-500 focus:border-gold-500 transition" />
+              <button type="button" id="clearMemberSearchBtn" onclick="clearMemberSearch()" title="Effacer la recherche" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-slate-400 hover:text-royal-900 hover:bg-slate-100 transition cursor-pointer">
+                <i data-lucide="x" class="w-4 h-4"></i>
+              </button>
+            </div>
+            <select id="cityFilterSelect" onchange="filterMemberCards()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-gold-500">
+              <option value="">Toutes les localités</option>
+            </select>
+            <select id="statusFilterSelect" onchange="filterMemberCards()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-gold-500">
+              <option value="">Tous les statuts</option>
+              <option value="sold">Soldé (12/12)</option>
+              <option value="partial">En cours (1–11/12)</option>
+              <option value="unpaid">Aucun versement (0/12)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Selected Member Detailed Card (Spotlight) -->
+      <div id="memberSpotlight" class="bg-white rounded-2xl border-2 border-gold-500/40 shadow-md overflow-hidden">
+        <div class="royal-damask-bg px-4 sm:px-5 py-4 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-gold-500/30">
+          <div class="flex items-center gap-3.5">
+            <div id="spotlight-avatar" class="w-12 h-12 rounded-2xl bg-gold-500/20 border border-gold-400/50 text-gold-300 flex items-center justify-center text-lg font-extrabold tracking-wide shrink-0">
+              CM
+            </div>
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <span id="spotlight-id" class="px-2 py-0.5 rounded-md bg-gold-500/20 border border-gold-400/40 text-gold-300 text-xs font-mono font-bold">#01</span>
+                <h3 id="spotlight-name" class="text-lg font-bold text-white">Cheikh Tidiane MBAYE</h3>
+                <span id="spotlight-status-badge" class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-400/20 text-amber-200 border border-amber-300/30">
+                  En cours
+                </span>
+              </div>
+              <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gold-100/80 mt-1">
+                <span class="inline-flex items-center gap-1"><i data-lucide="phone" class="w-3.5 h-3.5 text-gold-400"></i> <span id="spotlight-phone" class="font-mono">77 392 06 33</span></span>
+                <span class="inline-flex items-center gap-1"><i data-lucide="map-pin" class="w-3.5 h-3.5 text-gold-400"></i> <span id="spotlight-city">Yeumbeul</span></span>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+            <button onclick="goToPayForSpotlight()" class="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-gold-400 to-gold-500 hover:from-gold-300 hover:to-gold-400 text-royal-950 font-extrabold text-xs sm:text-sm shadow-sm transition cursor-pointer">
+              <i data-lucide="qr-code" class="w-4 h-4 shrink-0"></i>
+              <span>Payer sa cotisation (QR Wave / OM)</span>
+            </button>
+            <button type="button" onclick="openEditMemberModal(appState.selectedMemberId)" title="Modifier ce membre" class="admin-only-control hidden inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-royal-800 hover:bg-royal-700 border border-gold-500/40 text-gold-200 text-xs font-bold transition cursor-pointer">
+              <i data-lucide="pencil" class="w-4 h-4 text-gold-400"></i>
+              <span class="hidden md:inline">Modifier</span>
+            </button>
+            <button type="button" onclick="openDeleteMemberModal(appState.selectedMemberId)" title="Supprimer ce membre" class="admin-only-control hidden inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-rose-950/90 hover:bg-rose-800 border border-rose-500/40 text-rose-200 text-xs font-bold transition cursor-pointer">
+              <i data-lucide="trash-2" class="w-4 h-4 text-rose-400"></i>
+              <span class="hidden md:inline">Supprimer</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="p-4 sm:p-5 space-y-5">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+              <p class="text-[11px] font-bold text-slate-500 uppercase">Mois Payés</p>
+              <p id="spotlight-paid-months" class="text-lg sm:text-xl font-extrabold text-royal-900 mt-0.5">0 / 12</p>
+            </div>
+            <div class="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200">
+              <p class="text-[11px] font-bold text-emerald-700 uppercase">Total Versé</p>
+              <p id="spotlight-paid-amount" class="text-lg sm:text-xl font-extrabold text-emerald-700 mt-0.5">0 FCFA</p>
+            </div>
+            <div class="p-3.5 rounded-xl bg-amber-50/70 border border-amber-200">
+              <p class="text-[11px] font-bold text-amber-800 uppercase">Reste Annuel</p>
+              <p id="spotlight-remaining-amount" class="text-lg sm:text-xl font-extrabold text-amber-800 mt-0.5">6 000 FCFA</p>
+            </div>
+          </div>
+
+          <div>
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <h4 class="text-xs font-bold text-slate-500 uppercase tracking-wider">Détail des 12 mensualités (500 FCFA / mois)</h4>
+              <span id="spotlight-lock-hint" class="inline-flex items-center gap-1.5 text-xs text-slate-500">
+                <i data-lucide="lock" class="w-3.5 h-3.5 text-gold-600"></i>
+                <span>Consultation seule — Modification et ajout réservés à l'Administrateur</span>
+              </span>
+            </div>
+            <div id="spotlight-months-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2.5">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Member Directory Grid -->
+      <div>
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+          <h3 class="text-sm font-bold text-slate-700 uppercase tracking-wider">Liste des Membres (<span id="filtered-count">36</span>)</h3>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-xs text-slate-500">Consultation ouverte à tous • Touchez une carte pour voir sa fiche</span>
+            <button type="button" onclick="requireAdminAction(openAddMemberModal)" class="admin-only-control hidden inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-royal-900 hover:bg-royal-800 text-gold-300 border border-gold-500/40 text-xs font-extrabold shadow-xs transition cursor-pointer">
+              <i data-lucide="user-plus" class="w-4 h-4 text-gold-400"></i>
+              <span>+ Ajouter un membre (<span id="dir-slots-left">14</span> places)</span>
+            </button>
+          </div>
+        </div>
+        <div id="memberCardsGrid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3.5">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- TAB 2: PAIEMENT WAVE & ORANGE MONEY + QR CODE & AUTO-POINTAGE       -->
+    <!-- =================================================================== -->
+    <div id="view-payment" class="tab-view hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-7 bg-white rounded-2xl border border-gold-500/30 shadow-sm p-5 sm:p-6 space-y-5">
+          <div>
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-wave/15 text-sky-900 border border-wave/30">
+              <i data-lucide="zap" class="w-3.5 h-3.5 text-wave"></i>
+              <span>Pointage Automatique Mobile Money</span>
+            </span>
+            <h2 class="text-lg sm:text-xl font-extrabold text-royal-900 mt-2">Régler par Wave ou Orange Money</h2>
+            <p class="text-xs sm:text-sm text-slate-500">Scannez le QR Code officiel du Trésorier ou transférez vers le numéro ci-dessous pour cocher automatiquement les mois.</p>
+          </div>
+
+          <div id="memberPaymentInfoCard" class="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-start gap-2.5">
+            <i data-lucide="info" class="w-4 h-4 text-amber-600 shrink-0 mt-0.5"></i>
+            <span>Effectuez d'abord votre dépôt Wave ou Orange Money sur le compte officiel ci-dessous, puis saisissez votre référence de transaction pour activer le pointage automatique.</span>
+          </div>
+
+          <!-- Operator Selector -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div id="operator-card-wave" onclick="selectOperator('Wave')" class="relative flex items-center gap-3.5 p-4 rounded-2xl border-2 border-wave bg-sky-50/60 cursor-pointer transition">
+              <div class="w-11 h-11 rounded-xl bg-wave text-slate-950 font-black flex items-center justify-center text-sm shadow-xs shrink-0">
+                WAVE
+              </div>
+              <div class="min-w-0">
+                <p class="text-sm font-extrabold text-royal-900">Wave Sénégal</p>
+                <p id="pay-card-wave-num" class="text-xs font-mono font-bold text-sky-800 mt-0.5">77 392 06 33</p>
+              </div>
+            </div>
+
+            <div id="operator-card-om" onclick="selectOperator('Orange Money')" class="relative flex items-center gap-3.5 p-4 rounded-2xl border-2 border-slate-200 hover:border-om/60 bg-white cursor-pointer transition">
+              <div class="w-11 h-11 rounded-xl bg-om text-white font-black flex items-center justify-center text-sm shadow-xs shrink-0">
+                OM
+              </div>
+              <div class="min-w-0">
+                <p class="text-sm font-extrabold text-royal-900">Orange Money</p>
+                <p id="pay-card-om-num" class="text-xs font-mono font-bold text-orange-800 mt-0.5">77 392 06 33</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- QR Code Showcase Box -->
+          <div id="qrPaymentShowcase" class="p-4 sm:p-5 rounded-2xl bg-sky-50/70 border-2 border-wave/50 flex flex-col sm:flex-row items-center gap-5 transition">
+            <div onclick="openQrZoomModal()" title="Cliquer pour agrandir le QR Code" class="w-40 h-40 rounded-2xl bg-white p-2.5 border border-slate-200 shadow-sm flex items-center justify-center shrink-0 cursor-pointer hover:scale-105 transition">
+              <img id="activeQrCustomImg" src="" alt="QR Code Officiel" class="hidden w-full h-full object-contain" />
+              <div id="activeQrAutoCanvas" class="w-full h-full flex items-center justify-center"></div>
+            </div>
+
+            <div class="flex-1 text-center sm:text-left space-y-2">
+              <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+                <span id="qrBadgeLabel" class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-wave/20 text-sky-900">QR Code Officiel Wave</span>
+                <button type="button" onclick="openQrZoomModal()" class="inline-flex items-center gap-1 text-xs font-bold text-royal-900 underline cursor-pointer">
+                  <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i>
+                  <span>Agrandir</span>
+                </button>
+              </div>
+              <p class="text-xs text-slate-600">Numéro de réception Trésorier :</p>
+              <div class="flex items-center justify-center sm:justify-start gap-2">
+                <span id="instr-treasurer-number" class="text-xl font-mono font-black text-royal-900">77 392 06 33</span>
+                <button type="button" onclick="copyTreasurerNumber()" class="p-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 cursor-pointer" title="Copier le numéro">
+                  <i data-lucide="copy" class="w-4 h-4"></i>
+                </button>
+              </div>
+              <p class="text-xs text-slate-600">
+                Montant à transférer : <strong id="qrAmountHelper" class="text-emerald-700 font-extrabold">500 FCFA</strong>
+              </p>
+            </div>
+          </div>
+
+          <!-- Payment Submission Form -->
+          <form onsubmit="processMobilePayment(event)" class="space-y-4 pt-1">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Membre concerné par la cotisation *</label>
+              <select id="payMemberSelect" onchange="updatePaymentPreview()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:ring-2 focus:ring-gold-500">
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1.5">Nombre de mensualités à régler (500 FCFA / mois)</label>
+              <div class="grid grid-cols-4 sm:grid-cols-6 gap-2 mb-2">
+                <button type="button" data-months="1" onclick="setPayMonths(1)" class="month-preset-btn py-2 px-2 rounded-xl border-2 border-gold-500 bg-gold-100/70 text-royal-900 font-bold text-xs text-center cursor-pointer transition">1 mois</button>
+                <button type="button" data-months="2" onclick="setPayMonths(2)" class="month-preset-btn py-2 px-2 rounded-xl border border-slate-200 hover:border-gold-400 text-slate-700 font-bold text-xs text-center cursor-pointer transition">2 mois</button>
+                <button type="button" data-months="3" onclick="setPayMonths(3)" class="month-preset-btn py-2 px-2 rounded-xl border border-slate-200 hover:border-gold-400 text-slate-700 font-bold text-xs text-center cursor-pointer transition">3 mois</button>
+                <button type="button" data-months="6" onclick="setPayMonths(6)" class="month-preset-btn py-2 px-2 rounded-xl border border-slate-200 hover:border-gold-400 text-slate-700 font-bold text-xs text-center cursor-pointer transition">6 mois</button>
+                <button type="button" data-months="12" onclick="setPayMonths(12)" class="month-preset-btn py-2 px-2 rounded-xl border border-slate-200 hover:border-gold-400 text-slate-700 font-bold text-xs text-center cursor-pointer transition">12 mois</button>
+                <input type="number" id="payMonthsCount" min="1" max="12" value="1" oninput="updatePaymentPreview(); renderActiveQrCode();" class="px-2.5 py-2 rounded-xl border border-slate-300 text-center text-xs font-bold focus:ring-2 focus:ring-gold-500" />
+              </div>
+
+              <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <p class="text-[11px] font-bold text-slate-500 uppercase">Mois qui seront cochés ✔ :</p>
+                  <p id="payTargetMonthsPreview" class="text-xs sm:text-sm font-bold text-royal-900 mt-0.5">Déc. 2025</p>
+                </div>
+                <div class="text-left sm:text-right">
+                  <p class="text-[11px] font-bold text-slate-500 uppercase">Total à payer :</p>
+                  <p id="payTotalAmountDisplay" class="text-lg font-extrabold text-emerald-700">500 FCFA</p>
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">ID / Référence de la transaction Wave ou OM (Anti-doublon)</label>
+              <input type="text" id="payTxReferenceInput" placeholder="Ex: WV-849201 ou OM.260215.1430" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-mono uppercase focus:ring-2 focus:ring-gold-500" />
+            </div>
+
+            <button type="submit" id="submitPaymentBtn" class="w-full py-3.5 px-5 rounded-xl bg-wave hover:bg-sky-400 text-slate-950 font-extrabold text-sm sm:text-base shadow-md transition flex items-center justify-center gap-2 cursor-pointer">
+              <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+              <span id="submitPaymentBtnText">Enregistrer le paiement &amp; Cocher automatiquement</span>
+            </button>
+          </form>
+        </div>
+
+        <!-- Right Column: Automatic SMS / Webhook Parser & Digital Receipt -->
+        <div class="lg:col-span-5 space-y-6">
+          <div class="bg-white rounded-2xl border border-gold-500/30 shadow-sm p-5 space-y-3.5">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm sm:text-base font-extrabold text-royal-900 flex items-center gap-2">
+                <i data-lucide="message-square-code" class="w-5 h-5 text-gold-600"></i>
+                <span>Détection Automatique SMS Wave / OM</span>
+              </h3>
+            </div>
+            <p class="text-xs text-slate-500">
+              Collez le SMS de confirmation reçu sur le <strong id="webhook-dest-preview" class="font-mono text-slate-700">77 392 06 33</strong> : le système reconnaît le numéro du membre, le montant et coche automatiquement ses mois.
+            </p>
+
+            <textarea id="smsWebhookInput" rows="3" placeholder="Ex: Wave: Vous avez recu 1500 FCFA de Cheikh Tidiane MBAYE (773920633)..." class="w-full p-3 rounded-xl border border-slate-300 text-xs font-mono focus:ring-2 focus:ring-gold-500"></textarea>
+
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5">
+                <button type="button" onclick="fillSampleSms('Wave')" class="px-2.5 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-[11px] font-bold cursor-pointer">Exemple SMS Wave</button>
+                <button type="button" onclick="fillSampleSms('OM')" class="px-2.5 py-1.5 rounded-lg bg-orange-50 hover:bg-orange-100 text-orange-800 border border-orange-200 text-[11px] font-bold cursor-pointer">Exemple SMS OM</button>
+              </div>
+              <button type="button" onclick="parseAndApplySmsWebhook()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-royal-900 hover:bg-royal-800 text-gold-300 text-xs font-extrabold cursor-pointer">
+                <i data-lucide="cpu" class="w-3.5 h-3.5 text-gold-400"></i>
+                <span>Analyser &amp; Cocher</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border-2 border-gold-500/40 shadow-sm overflow-hidden">
+            <div class="royal-damask-bg px-5 py-3.5 text-white flex items-center justify-between border-b border-gold-500/30">
+              <span class="text-xs font-royal font-bold text-gold-300 tracking-wider">REÇU OFFICIEL DE COTISATION</span>
+              <span id="receipt-ref" class="text-[11px] font-mono text-gold-200 bg-white/10 px-2 py-0.5 rounded-md">EN ATTENTE</span>
+            </div>
+            <div id="receiptBody" class="p-5 text-center text-xs text-slate-500">
+              Validez un règlement Wave ou Orange Money pour générer le reçu officiel certifié SHA-256.
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- TAB 3: FEUILLE DE POINTAGE INTERACTIVE (EXCEL SYNC)                 -->
+    <!-- =================================================================== -->
+    <div id="view-table" class="tab-view hidden space-y-4">
+      <div class="bg-white rounded-2xl border border-gold-500/30 shadow-sm overflow-hidden">
+        <div class="p-4 sm:p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base sm:text-lg font-extrabold text-royal-900">Feuille 1 : Pointage des Cotisations (500 FCFA / mois)</h2>
+            <p id="tableLockNotice" class="text-xs text-amber-700 font-semibold mt-0.5">
+              Mode visiteur (lecture seule) : modification et ajout réservés à l'Administrateur.
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="addMemberTableBtn" onclick="requireAdminAction(openAddMemberModal)" class="admin-only-control hidden inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-royal-900 hover:bg-royal-800 text-gold-300 border border-gold-500/40 text-xs sm:text-sm font-semibold shadow-xs transition cursor-pointer">
+              <i data-lucide="user-plus" class="w-4 h-4"></i>
+              <span>+ Ajouter un membre (<span id="btn-slots-left">14</span> places)</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto custom-scrollbar">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-royal-900 text-gold-200 font-semibold uppercase tracking-wider border-b border-gold-500/40">
+                <th class="py-3 px-2.5 border-r border-royal-700 text-center sticky left-0 bg-royal-900 z-10">N°</th>
+                <th class="py-3 px-3 border-r border-royal-700 min-w-[110px] sticky left-9 bg-royal-900 z-10">Nom</th>
+                <th class="py-3 px-3 border-r border-royal-700 min-w-[140px]">Prénom</th>
+                <th class="py-3 px-3 border-r border-royal-700 min-w-[100px]">Adresse</th>
+                <th class="py-3 px-3 border-r border-royal-700 min-w-[100px]">Téléphone</th>
+                <th class="py-3 px-2 border-r border-royal-700 text-center min-w-[68px]">Déc.<br>2025</th>
+                <th class="py-3 px-2 border-r border-royal-700 text-center min-w-[68px]">Janv.<br>2026</th>
+                <th class="py-3 px-2 border-r border-royal-700 text-center min-w-[68px]">Févr.<br>2026</th>
+                <th class="py-3 px-2 border-r border-royal-700 text-center min-w-[68px]">Mars<br>2026</th>
+                <th class="py-3 px-2 border-r border-royal-700 text-center min-w-[68px]">Avr.<br>2026</th>
+                <th class="py-3 px-2 border-r border-royal-700 text-center min-w-[68px]">Mai<br>2026</th>
+                <th class="py-3 px-2 border-r border-royal-700 text-center min-w-[68px]">Juin<br>2026</th>
+                <th class="py-3 px-2 border-r border-royal-700 text-center min-w-[68px]">Juil.<br>2026</th>
+                <th class="py-3 px-2 border-r border-royal-700 text-center min-w-[68px]">Août<br>2026</th>
+                <th class="py-3 px-2 border-r border-royal-700 text-center min-w-[68px]">Sept.<br>2026</th>
+                <th class="py-3 px-2 border-r border-royal-700 text-center min-w-[68px]">Oct.<br>2026</th>
+                <th class="py-3 px-2 border-r border-royal-700 text-center min-w-[68px]">Nov.<br>2026</th>
+                <th class="py-3 px-3 border-r border-royal-700 text-center bg-royal-950 text-gold-300">Mois<br>Payés</th>
+                <th class="py-3 px-3 border-r border-royal-700 text-right bg-royal-950 text-gold-300 min-w-[95px]">Total<br>(FCFA)</th>
+                <th class="admin-only-control hidden py-3 px-3 text-center bg-royal-950 text-gold-300 min-w-[100px]">Actions<br>Admin</th>
+              </tr>
+            </thead>
+            <tbody id="pointageTableBody" class="divide-y divide-slate-200">
+            </tbody>
+            <tfoot id="pointageTableFoot" class="bg-gold-100/60 font-bold text-royal-900 border-t-2 border-gold-500/50">
+            </tfoot>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- TAB 4: SYNTHÈSE MENSUELLE & JOURNAL D'AUDIT SÉCURITÉ                -->
+    <!-- =================================================================== -->
+    <div id="view-analytics" class="tab-view hidden space-y-6">
+      <div class="royal-damask-bg text-white rounded-2xl p-5 sm:p-6 border border-gold-500/30 shadow-md flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div class="space-y-1">
+          <div class="flex items-center gap-2 text-emerald-400 text-xs font-bold uppercase tracking-wider">
+            <i data-lucide="shield-check" class="w-4 h-4"></i>
+            <span>Centre de Sécurité &amp; Intégrité des Données</span>
+          </div>
+          <h3 class="text-lg font-extrabold text-gold-200">Protection Cryptographique SHA-256 &amp; Contrôle d'Accès</h3>
+          <p class="text-xs text-slate-300 max-w-2xl">
+            Toutes les opérations administratives sont protégées par code PIN chiffré (SHA-256), verrouillage automatique après inactivité, protection contre les injections XSS et registre d'audit infalsifiable.
+          </p>
+        </div>
+        <div class="flex flex-wrap gap-2 shrink-0">
+          <button onclick="openConfigModal()" class="admin-only-control hidden inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-gold-200 border border-gold-500/30 text-xs font-bold cursor-pointer">
+            <i data-lucide="user-cog" class="w-4 h-4 text-gold-400"></i>
+            <span>Profil &amp; QR Codes</span>
+          </button>
+          <button onclick="openChangePinModal()" class="admin-only-control hidden inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gold-500 hover:bg-gold-400 text-royal-950 text-xs font-extrabold cursor-pointer">
+            <i data-lucide="key" class="w-4 h-4"></i>
+            <span>Modifier le Code PIN Trésorier</span>
+          </button>
+          <button onclick="exportEncryptedBackup()" class="admin-only-control hidden inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-royal-800 hover:bg-royal-700 border border-gold-500/30 text-gold-200 text-xs font-semibold cursor-pointer">
+            <i data-lucide="file-lock" class="w-4 h-4 text-emerald-400"></i>
+            <span>Sauvegarde Signée (.json)</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-6 bg-white rounded-2xl border border-gold-500/25 shadow-sm p-5 sm:p-6">
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h3 class="text-base sm:text-lg font-extrabold text-royal-900">Synthèse Mensuelle des Encaissements</h3>
+              <p class="text-xs text-slate-500">Objectif théorique : 25 000 FCFA / mois (50 membres × 500 FCFA)</p>
+            </div>
+          </div>
+          <div id="monthlySynthesisBars" class="space-y-3">
+          </div>
+        </div>
+
+        <div class="lg:col-span-6 bg-white rounded-2xl border border-gold-500/25 shadow-sm p-5 sm:p-6 flex flex-col">
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h3 class="text-base sm:text-lg font-extrabold text-royal-900">Journal d'Audit &amp; Transactions</h3>
+              <p class="text-xs text-slate-500">Historique horodaté avec signature cryptographique SHA-256</p>
+            </div>
+            <span id="txCountBadge" class="px-2.5 py-1 rounded-full text-xs font-bold bg-royal-900 text-gold-300">0 entrée(s)</span>
+          </div>
+          <div id="transactionHistoryList" class="space-y-2.5 max-h-[520px] overflow-y-auto custom-scrollbar pr-1">
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="bg-royal-950 text-slate-400 border-t border-gold-500/25 py-5 mt-8">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
+      <div class="flex items-center gap-2">
+        <span class="font-royal font-bold text-gold-400">LES ÉLITES DU BËLBË</span>
+        <span>—</span>
+        <span class="italic text-gold-200/80">« Une seule famille, une grande force. »</span>
+      </div>
+      <div class="flex items-center gap-4">
+        <span class="text-emerald-400 flex items-center gap-1"><i data-lucide="lock" class="w-3.5 h-3.5"></i> Sécurisé SHA-256</span>
+        <button onclick="openCloudConfigModal()" class="admin-only-control hidden text-sky-300 hover:text-sky-200 transition cursor-pointer flex items-center gap-1"><i data-lucide="database" class="w-3.5 h-3.5"></i> Config Base Cloud</button>
+        <button onclick="requireAdminAction(resetToDefaultData)" class="admin-only-control hidden text-slate-400 hover:text-rose-400 transition cursor-pointer">Réinitialiser</button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- =================================================================== -->
+  <!-- MODAL 1: LOGO, QR CODES WAVE/OM & PROFIL ADMIN (ADMIN UNIQUEMENT)   -->
+  <!-- =================================================================== -->
+  <div id="configModal" class="fixed inset-0 z-50 hidden bg-royal-950/80 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl max-w-2xl w-full shadow-2xl border border-gold-500/40 overflow-hidden my-8">
+      <div class="px-5 py-4 royal-damask-bg text-white flex items-center justify-between border-b border-gold-500/30">
+        <div class="flex items-center gap-2">
+          <i data-lucide="settings" class="w-5 h-5 text-gold-400"></i>
+          <h3 class="font-bold text-sm sm:text-base text-gold-200">Logo, Profil &amp; QR Codes Officiels</h3>
+        </div>
+        <button type="button" onclick="closeConfigModal()" class="p-1 rounded-lg hover:bg-white/10 text-white/80 hover:text-white cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form onsubmit="saveTreasurerConfig(event)" class="p-5 space-y-5 max-h-[82vh] overflow-y-auto custom-scrollbar">
+        <!-- Section Logo Officiel -->
+        <div class="p-4 rounded-2xl bg-royal-950/5 border border-gold-500/30 space-y-3">
+          <div class="flex items-center justify-between">
+            <h4 class="text-xs font-extrabold uppercase tracking-wider text-royal-900 flex items-center gap-1.5">
+              <i data-lucide="crown" class="w-4 h-4 text-gold-600"></i>
+              <span>Logo Officiel du Groupe</span>
+            </h4>
+            <button type="button" onclick="clearCustomLogo()" class="text-[11px] font-bold text-slate-500 hover:text-rose-600 underline cursor-pointer">
+              Restaurer le blason royal
+            </button>
+          </div>
+          <div class="flex flex-col sm:flex-row items-center gap-4">
+            <div class="w-20 h-20 rounded-2xl bg-royal-950 border-2 border-gold-500/60 flex items-center justify-center overflow-hidden shrink-0">
+              <img id="cfgLogoPreview" src="" alt="Aperçu Logo" class="hidden w-full h-full object-cover" />
+              <span id="cfgLogoDefaultBadge" class="text-[10px] font-bold text-gold-300 text-center px-1">Blason Royal Actif</span>
+            </div>
+            <div class="flex-1 space-y-2 text-center sm:text-left">
+              <p class="text-xs text-slate-600">Importez votre propre image de logo (PNG, JPG, WEBP) pour remplacer l'emblème dans l'en-tête à tout moment.</p>
+              <label class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-royal-900 hover:bg-royal-800 text-gold-300 text-xs font-bold cursor-pointer">
+                <i data-lucide="image-plus" class="w-4 h-4 text-gold-400"></i>
+                <span>Choisir une image de logo</span>
+                <input type="file" accept="image/*" class="hidden" onchange="handleLogoImageUpload(event)" />
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section Identité & Numéros Trésorier -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Nom du groupe</label>
+            <input type="text" id="cfgGroupName" required class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Devise / Slogan</label>
+            <input type="text" id="cfgGroupMotto" required class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" />
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-bold text-slate-700 mb-1">Titulaire du compte Trésorerie</label>
+            <input type="text" id="cfgHolderName" required class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-sky-900 mb-1">Numéro Wave Trésorier *</label>
+            <input type="tel" id="cfgWaveNumber" required class="w-full px-3.5 py-2 rounded-xl border border-sky-300 text-sm font-mono" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-orange-900 mb-1">Numéro Orange Money Trésorier *</label>
+            <input type="tel" id="cfgOmNumber" required class="w-full px-3.5 py-2 rounded-xl border border-orange-300 text-sm font-mono" />
+          </div>
+        </div>
+
+        <!-- Section QR Codes Wave & Orange Money -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <!-- QR Wave -->
+          <div class="p-3.5 rounded-2xl border border-sky-200 bg-sky-50/50 space-y-2.5 text-center">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-extrabold text-sky-900">QR Code Wave</span>
+              <button type="button" onclick="clearCustomQr('Wave')" class="text-[11px] text-rose-600 underline cursor-pointer">Effacer</button>
+            </div>
+            <div class="w-28 h-28 mx-auto rounded-xl bg-white border border-sky-200 flex items-center justify-center overflow-hidden p-1.5">
+              <img id="cfgWaveQrPreview" src="" alt="QR Wave" class="hidden w-full h-full object-contain" />
+              <span id="cfgWaveQrPlaceholder" class="text-[11px] text-slate-400">QR Auto-généré</span>
+            </div>
+            <label class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-wave text-slate-950 text-xs font-bold cursor-pointer">
+              <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+              <span>Importer QR Wave</span>
+              <input type="file" accept="image/*" class="hidden" onchange="handleQrImageUpload(event, 'Wave')" />
+            </label>
+          </div>
+
+          <!-- QR Orange Money -->
+          <div class="p-3.5 rounded-2xl border border-orange-200 bg-orange-50/50 space-y-2.5 text-center">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-extrabold text-orange-900">QR Code Orange Money</span>
+              <button type="button" onclick="clearCustomQr('OM')" class="text-[11px] text-rose-600 underline cursor-pointer">Effacer</button>
+            </div>
+            <div class="w-28 h-28 mx-auto rounded-xl bg-white border border-orange-200 flex items-center justify-center overflow-hidden p-1.5">
+              <img id="cfgOmQrPreview" src="" alt="QR OM" class="hidden w-full h-full object-contain" />
+              <span id="cfgOmQrPlaceholder" class="text-[11px] text-slate-400">QR Auto-généré</span>
+            </div>
+            <label class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-om text-white text-xs font-bold cursor-pointer">
+              <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+              <span>Importer QR OM</span>
+              <input type="file" accept="image/*" class="hidden" onchange="handleQrImageUpload(event, 'OM')" />
+            </label>
+          </div>
+        </div>
+
+        <div class="pt-2 flex items-center justify-end gap-2 border-t border-slate-100">
+          <button type="button" onclick="closeConfigModal()" class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 cursor-pointer">Annuler</button>
+          <button type="submit" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-gold-400 to-gold-500 text-royal-950 text-xs font-extrabold shadow-sm cursor-pointer">Enregistrer la configuration</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- =================================================================== -->
+  <!-- MODAL 8: CONFIGURATION BASE DE DONNÉES CLOUD (FIREBASE FIRESTORE)   -->
+  <!-- =================================================================== -->
+  <div id="cloudConfigModal" class="fixed inset-0 z-50 hidden bg-royal-950/80 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-gold-500/40 overflow-hidden my-8">
+      <div class="px-5 py-4 royal-damask-bg text-white flex items-center justify-between border-b border-gold-500/30">
+        <div class="flex items-center gap-2">
+          <i data-lucide="database" class="w-5 h-5 text-sky-400"></i>
+          <h3 class="font-bold text-sm sm:text-base text-gold-200">Base de Données Cloud Temps Réel</h3>
+        </div>
+        <button type="button" onclick="closeCloudConfigModal()" class="p-1 rounded-lg hover:bg-white/10 text-white/80 hover:text-white cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form onsubmit="saveCustomFirebaseConfig(event)" class="p-5 space-y-4">
+        <div class="p-3 rounded-xl bg-sky-50 border border-sky-200 text-xs text-sky-900 space-y-1">
+          <p class="font-bold">Projet Firebase Connecté : elites-du-belbe</p>
+          <p>Votre configuration Firebase est pré-intégrée dans le site. Vous pouvez également la mettre à jour ci-dessous si nécessaire.</p>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Configuration JSON Firebase (apiKey, projectId, appId...)</label>
+          <textarea id="firebaseJsonInput" rows="6" placeholder='{"apiKey": "...", "authDomain": "...", "projectId": "...", "appId": "..."}' class="w-full p-3 rounded-xl border border-slate-300 text-xs font-mono focus:ring-2 focus:ring-gold-500"></textarea>
+        </div>
+        <div class="flex items-center justify-between gap-2 pt-1">
+          <button type="button" onclick="clearCustomFirebaseConfig()" class="px-3 py-2 rounded-xl border border-rose-200 text-rose-700 text-xs font-semibold hover:bg-rose-50 cursor-pointer">Réinitialiser config</button>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="closeCloudConfigModal()" class="px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 cursor-pointer">Annuler</button>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-gradient-to-r from-gold-400 to-gold-500 text-royal-950 text-xs font-extrabold cursor-pointer">Connecter la Base Cloud</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- =================================================================== -->
+  <!-- MODAL 2: AJOUTER UN MEMBRE (ADMIN UNIQUEMENT)                       -->
+  <!-- =================================================================== -->
+  <div id="addMemberModal" class="fixed inset-0 z-50 hidden bg-royal-950/75 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-gold-500/40 overflow-hidden my-8">
+      <div class="px-5 py-4 royal-damask-bg text-white flex items-center justify-between border-b border-gold-500/30">
+        <div class="flex items-center gap-2">
+          <i data-lucide="user-plus" class="w-5 h-5 text-gold-400"></i>
+          <h3 class="font-bold text-base text-gold-200">Ajouter un nouveau membre</h3>
+        </div>
+        <button type="button" onclick="closeAddMemberModal()" class="p-1 rounded-lg hover:bg-white/10 text-white/80 hover:text-white cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form onsubmit="handleAddMember(event)" class="p-5 space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">N° d'ordre</label>
+            <input type="number" id="newMemberId" min="1" max="50" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-mono focus:ring-2 focus:ring-gold-500" />
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-bold text-slate-700 mb-1">Nom de famille *</label>
+            <input type="text" id="newMemberNom" required placeholder="Ex: MBAYE" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm uppercase focus:ring-2 focus:ring-gold-500" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Prénom(s) *</label>
+          <input type="text" id="newMemberPrenom" required placeholder="Ex: Abdoulaye" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-gold-500" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Adresse / Localité *</label>
+            <input type="text" id="newMemberAdresse" required placeholder="Ex: THIES" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-gold-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Téléphone (Wave / OM) *</label>
+            <input type="tel" id="newMemberTel" required placeholder="Ex: 77 123 45 67" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-mono focus:ring-2 focus:ring-gold-500" />
+          </div>
+        </div>
+
+        <div class="pt-2 flex items-center justify-end gap-2">
+          <button type="button" onclick="closeAddMemberModal()" class="px-4 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer">
+            Annuler
+          </button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-gradient-to-r from-gold-400 to-gold-500 text-royal-950 text-xs sm:text-sm font-extrabold shadow-sm cursor-pointer">
+            Ajouter au groupe
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- =================================================================== -->
+  <!-- MODAL 3: MODIFIER UN MEMBRE (ADMIN UNIQUEMENT)                      -->
+  <!-- =================================================================== -->
+  <div id="editMemberModal" class="fixed inset-0 z-50 hidden bg-royal-950/75 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-gold-500/40 overflow-hidden my-8">
+      <div class="px-5 py-4 royal-damask-bg text-white flex items-center justify-between border-b border-gold-500/30">
+        <div class="flex items-center gap-2">
+          <i data-lucide="pencil" class="w-5 h-5 text-gold-400"></i>
+          <h3 class="font-bold text-base text-gold-200">Modifier les informations du membre</h3>
+        </div>
+        <button type="button" onclick="closeEditMemberModal()" class="p-1 rounded-lg hover:bg-white/10 text-white/80 hover:text-white cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form onsubmit="handleEditMember(event)" class="p-5 space-y-4">
+        <input type="hidden" id="editMemberOriginalId" />
+        <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 flex items-center gap-2">
+          <i data-lucide="shield-check" class="w-4 h-4 text-emerald-600 shrink-0"></i>
+          <span>L'historique des cotisations déjà payées (<strong id="editMemberPaidSummary">0/12</strong>) est intégralement conservé.</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">N° d'ordre *</label>
+            <input type="number" id="editMemberId" min="1" max="50" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-mono focus:ring-2 focus:ring-gold-500" />
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-bold text-slate-700 mb-1">Nom de famille *</label>
+            <input type="text" id="editMemberNom" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm uppercase focus:ring-2 focus:ring-gold-500" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Prénom(s) *</label>
+          <input type="text" id="editMemberPrenom" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-gold-500" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Adresse / Localité *</label>
+            <input type="text" id="editMemberAdresse" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-gold-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Téléphone (Wave / OM) *</label>
+            <input type="tel" id="editMemberTel" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-mono focus:ring-2 focus:ring-gold-500" />
+          </div>
+        </div>
+
+        <div class="pt-2 flex items-center justify-end gap-2">
+          <button type="button" onclick="closeEditMemberModal()" class="px-4 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer">
+            Annuler
+          </button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-gradient-to-r from-gold-400 to-gold-500 text-royal-950 text-xs sm:text-sm font-extrabold shadow-sm cursor-pointer">
+            Enregistrer les modifications
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- =================================================================== -->
+  <!-- MODAL 4: SUPPRIMER UN MEMBRE (CONFIRMATION SÉCURISÉE ADMIN)         -->
+  <!-- =================================================================== -->
+  <div id="deleteMemberModal" class="fixed inset-0 z-50 hidden bg-royal-950/75 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-rose-500/40 overflow-hidden my-8">
+      <div class="px-5 py-4 bg-rose-950 text-white flex items-center justify-between border-b border-rose-500/30">
+        <div class="flex items-center gap-2">
+          <i data-lucide="alert-triangle" class="w-5 h-5 text-rose-400"></i>
+          <h3 class="font-bold text-base text-rose-100">Confirmation de suppression</h3>
+        </div>
+        <button type="button" onclick="closeDeleteMemberModal()" class="p-1 rounded-lg hover:bg-white/10 text-white/80 hover:text-white cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-5 space-y-4">
+        <input type="hidden" id="deleteMemberTargetId" />
+        <p class="text-xs sm:text-sm text-slate-700">
+          Vous êtes sur le point de retirer définitivement ce membre de la liste <strong>Les Élites du Bëlbë</strong> :
+        </p>
+
+        <div class="p-4 rounded-xl bg-rose-50/80 border border-rose-200 space-y-1.5 text-xs">
+          <p class="text-sm font-extrabold text-royal-900" id="deleteMemberNameDisplay">—</p>
+          <p class="text-slate-600" id="deleteMemberDetailsDisplay">—</p>
+          <p class="font-bold text-rose-800 pt-1" id="deleteMemberAmountDisplay">Montant déjà cotisé : 0 FCFA</p>
+        </div>
+
+        <p class="text-[11px] text-slate-500">
+          Les numéros d'ordre (N°) des membres suivants seront réindexés automatiquement et cette action sera enregistrée dans le journal d'audit.
+        </p>
+
+        <div class="pt-2 flex items-center justify-end gap-2">
+          <button type="button" onclick="closeDeleteMemberModal()" class="px-4 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer">
+            Annuler
+          </button>
+          <button type="button" onclick="confirmDeleteMember()" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs sm:text-sm font-extrabold shadow-sm cursor-pointer inline-flex items-center gap-1.5">
+            <i data-lucide="trash-2" class="w-4 h-4"></i>
+            <span>Supprimer définitivement</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =================================================================== -->
+  <!-- MODAL 5: AUTHENTIFICATION PIN ADMINISTRATEUR (SHA-256)              -->
+  <!-- =================================================================== -->
+  <div id="adminAuthModal" class="fixed inset-0 z-50 hidden bg-royal-950/80 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full shadow-2xl border border-gold-500/40 overflow-hidden">
+      <div class="px-5 py-4 royal-damask-bg text-white flex items-center justify-between border-b border-gold-500/30">
+        <div class="flex items-center gap-2">
+          <i data-lucide="key-round" class="w-5 h-5 text-gold-400"></i>
+          <h3 class="font-bold text-sm sm:text-base text-gold-200">Accès Administrateur Sécurisé</h3>
+        </div>
+        <button type="button" onclick="closeAdminAuthModal()" class="p-1 rounded-lg hover:bg-white/10 text-white/80 hover:text-white cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form onsubmit="handleAdminLogin(event)" class="p-5 space-y-4">
+        <p class="text-xs text-slate-600">
+          Entrez le code PIN Trésorier pour gérer les membres (Ajouter / Modifier / Supprimer), les QR Codes et les pointages.
+        </p>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Code PIN Trésorier</label>
+          <input type="password" id="adminPinInput" required placeholder="••••" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-center text-lg font-mono tracking-widest focus:ring-2 focus:ring-gold-500" />
+        </div>
+        <p id="adminLockoutFeedback" class="hidden text-xs font-bold text-rose-600"></p>
+        <div class="flex items-center justify-end gap-2">
+          <button type="button" onclick="closeAdminAuthModal()" class="px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 cursor-pointer">Annuler</button>
+          <button type="submit" id="adminLoginSubmitBtn" class="px-4 py-2 rounded-xl bg-gradient-to-r from-gold-400 to-gold-500 text-royal-950 text-xs font-extrabold cursor-pointer">Déverrouiller</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- =================================================================== -->
+  <!-- MODAL 6: MODIFIER CODE PIN ADMINISTRATEUR                           -->
+  <!-- =================================================================== -->
+  <div id="changePinModal" class="fixed inset-0 z-50 hidden bg-royal-950/80 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full shadow-2xl border border-gold-500/40 overflow-hidden">
+      <div class="px-5 py-4 royal-damask-bg text-white flex items-center justify-between border-b border-gold-500/30">
+        <h3 class="font-bold text-sm text-gold-200">Changer le Code PIN Trésorier</h3>
+        <button type="button" onclick="closeChangePinModal()" class="p-1 rounded-lg hover:bg-white/10 text-white/80 cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form onsubmit="handleChangePin(event)" class="p-5 space-y-4">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Code PIN actuel</label>
+          <input type="password" id="oldPinInput" required class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-mono" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Nouveau Code PIN (min. 4 caractères)</label>
+          <input type="password" id="newPinInput" required minlength="4" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-mono" />
+        </div>
+        <div class="flex justify-end gap-2">
+          <button type="button" onclick="closeChangePinModal()" class="px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-semibold cursor-pointer">Annuler</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-gold-500 text-royal-950 text-xs font-extrabold cursor-pointer">Mettre à jour</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- =================================================================== -->
+  <!-- MODAL 7: AGRANDISSEMENT QR CODE PLEIN ÉCRAN                         -->
+  <!-- =================================================================== -->
+  <div id="qrZoomModal" class="fixed inset-0 z-50 hidden bg-royal-950/85 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 text-center space-y-4 shadow-2xl border-2 border-gold-500/50">
+      <div class="flex items-center justify-between">
+        <span id="zoomModalBadge" class="px-3 py-1 rounded-full text-xs font-extrabold bg-wave/20 text-sky-900">QR Code Officiel</span>
+        <button type="button" onclick="closeQrZoomModal()" class="p-1 rounded-lg hover:bg-slate-100 text-slate-500 cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div class="bg-white p-4 rounded-2xl border border-slate-200 inline-flex items-center justify-center mx-auto">
+        <img id="zoomQrImg" src="" alt="QR Zoom" class="hidden w-60 h-60 object-contain" />
+        <div id="zoomQrCanvas" class="w-60 h-60 flex items-center justify-center"></div>
+      </div>
+      <div>
+        <p id="zoomModalPhone" class="text-xl font-mono font-extrabold text-royal-900">77 392 06 33</p>
+        <p id="zoomModalAmount" class="text-xs font-bold text-emerald-700 mt-1">Montant exact : 500 FCFA</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- =================================================================== -->
+  <!-- JAVASCRIPT APPLICATION & SECURITY ENGINE                            -->
+  <!-- =================================================================== -->
+  <script>
+    // 0. HTML ESCAPE HELPER (XSS PROTECTION)
+    function escapeHTML(str) {
+      return String(str == null ? '' : str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    // 1. CONSTANTS & INITIAL EXCEL DATA (Cotisations_Les_Elites_du_Belbe_3.xlsx)
+    const MONTHLY_FEE = 500;
+    const MAX_MEMBERS = 50;
+    const EXPORT_FILENAME = 'Cotisations_Les_Elites_du_Belbe_3.xlsx';
+    const MONTHS = [
+      "Déc. 2025", "Janv. 2026", "Févr. 2026", "Mars 2026",
+      "Avr. 2026", "Mai 2026", "Juin 2026", "Juil. 2026",
+      "Août 2026", "Sept. 2026", "Oct. 2026", "Nov. 2026"
+    ];
+
+    const INITIAL_MEMBERS_DATA = [
+      {"id": 1, "nom": "MBAYE", "prenom": "Cheikh Tidiane", "adresse": "Yeumbeul", "telephone": "773920633"},
+      {"id": 2, "nom": "MBAYE", "prenom": "Baye Ibrahima", "adresse": "THIES", "telephone": "771802429"},
+      {"id": 3, "nom": "MBAYE", "prenom": "Rokhaya", "adresse": "THIES", "telephone": "759082252"},
+      {"id": 4, "nom": "SARR", "prenom": "Abou", "adresse": "FASS BOYE", "telephone": "774087708"},
+      {"id": 5, "nom": "MBAYE", "prenom": "Cheikh Tidiane", "adresse": "FASS BOYE", "telephone": "770611532"},
+      {"id": 6, "nom": "KANE", "prenom": "Ndeye Fama", "adresse": "FASS BOYE", "telephone": "750020024"},
+      {"id": 7, "nom": "MBAYE", "prenom": "Awa", "adresse": "FASS BOYE", "telephone": "786331953"},
+      {"id": 8, "nom": "MBAYE", "prenom": "Amy Collé", "adresse": "THIES", "telephone": "776757193"},
+      {"id": 9, "nom": "DIEYE", "prenom": "Ndeye Khady", "adresse": "Guediawaye", "telephone": "770670764"},
+      {"id": 10, "nom": "MBAYE", "prenom": "Ibrahima", "adresse": "Yeumbeul", "telephone": "777046263"},
+      {"id": 11, "nom": "MBAYE", "prenom": "Maman Aminata", "adresse": "Yeumbeul", "telephone": "787307303"},
+      {"id": 12, "nom": "MBAYE", "prenom": "Aida", "adresse": "THIES", "telephone": "762528642"},
+      {"id": 13, "nom": "MBAYE", "prenom": "Mamadou", "adresse": "THIES", "telephone": "709553109"},
+      {"id": 14, "nom": "FALL", "prenom": "Mouhamadou", "adresse": "THIES", "telephone": "785436103"},
+      {"id": 15, "nom": "SOW", "prenom": "Amsatou", "adresse": "FASS BOYE", "telephone": "765058464"},
+      {"id": 16, "nom": "FALL", "prenom": "Modou", "adresse": "THIES", "telephone": "771937857"},
+      {"id": 17, "nom": "SAMB", "prenom": "Pape Moussa", "adresse": "THIES", "telephone": "778341532"},
+      {"id": 18, "nom": "SARR", "prenom": "Ndeye Marie", "adresse": "Diakhaye", "telephone": "772214439"},
+      {"id": 19, "nom": "MBAYE", "prenom": "Arame", "adresse": "THIES", "telephone": "784632589"},
+      {"id": 20, "nom": "MBAYE", "prenom": "Thioro", "adresse": "THIALLE", "telephone": "756593729"},
+      {"id": 21, "nom": "MBAYE", "prenom": "Maman Ndeye Khoudjia", "adresse": "FASS BOYE", "telephone": "778020533"},
+      {"id": 22, "nom": "SOW", "prenom": "Seynabou", "adresse": "THIES", "telephone": "772780372"},
+      {"id": 23, "nom": "KHOLLE", "prenom": "Fatou Niang", "adresse": "FASS BOYE", "telephone": "782261193"},
+      {"id": 24, "nom": "SARR", "prenom": "Mouhamed", "adresse": "DAKAR", "telephone": "777085337"},
+      {"id": 25, "nom": "DIAGNE", "prenom": "LALA", "adresse": "THIES", "telephone": "776426474"},
+      {"id": 26, "nom": "FALL", "prenom": "Fary", "adresse": "THIES", "telephone": "707121376"},
+      {"id": 27, "nom": "MBAYE", "prenom": "Adji GAEL", "adresse": "THIES", "telephone": "778387913"},
+      {"id": 28, "nom": "MBAYE", "prenom": "Astou", "adresse": "THIES", "telephone": "707271625"},
+      {"id": 29, "nom": "DIAGNE", "prenom": "Salimata", "adresse": "THIES", "telephone": "704927466"},
+      {"id": 30, "nom": "MBAYE", "prenom": "Cheikh", "adresse": "THIALLE", "telephone": "763513702"},
+      {"id": 31, "nom": "FALL", "prenom": "Amina", "adresse": "THIES", "telephone": "778227892"},
+      {"id": 32, "nom": "MBAYE", "prenom": "Khadija", "adresse": "TIVAOUNE", "telephone": "705876201"},
+      {"id": 33, "nom": "FALL", "prenom": "Khady", "adresse": "THIES", "telephone": "770475739"},
+      {"id": 34, "nom": "SARR", "prenom": "Ndeye Awa", "adresse": "THIES", "telephone": "706414998"},
+      {"id": 35, "nom": "GUEYE", "prenom": "Ndeye Khady", "adresse": "Saint-Louis", "telephone": "784344782"},
+      {"id": 36, "nom": "MBAYE", "prenom": "Ramalaye", "adresse": "THIALLE", "telephone": "763089726"}
+    ];
+
+    const STORAGE_KEY = 'elites_belbe_cotisations_v4_secure';
+    const CLOUD_CFG_STORAGE_KEY = 'elites_belbe_firebase_cfg_v1';
+    const DEFAULT_PIN_PLAINTEXT = '2026';
+    const INACTIVITY_TIMEOUT_MS = 10 * 60 * 1000;
+
+    // Configuration Firebase officielle du projet (elites-du-belbe)
+    const BUILTIN_FIREBASE_CONFIG = {
+      apiKey: "AIzaSyCGjR5Hc1ytHlgwB8tm3Yi17Ihws5J9ovE",
+      authDomain: "elites-du-belbe.firebaseapp.com",
+      projectId: "élites-du-belbe",
+      storageBucket: "elites-du-belbe.firebasestorage.app",
+      messagingSenderId: "669470124499",
+      appId: "1:669470124499:web:d77ae11a3095b5a5482726",
+      measurementId: "G-W0ZLHEJ0KG"
+    };
+
+    // Cloud Firestore Runtime State
+    let cloudDb = null;
+    let cloudAuth = null;
+    let cloudUser = null;
+    let cloudUnsubscribe = null;
+    let isApplyingCloudSnapshot = false;
+
+    function updateCloudBadge(status, label) {
+      const badge = document.getElementById('cloudSyncBadge');
+      if (!badge) return;
+      const styles = {
+        online: 'inline-flex items-center gap-1 text-emerald-400 font-semibold shrink-0',
+        syncing: 'inline-flex items-center gap-1 text-amber-300 font-semibold shrink-0',
+        local: 'inline-flex items-center gap-1 text-sky-300 font-semibold shrink-0'
+      };
+      badge.className = styles[status] || styles.local;
+      badge.innerHTML = `<i data-lucide="${status === 'online' ? 'cloud-check' : 'cloud'}" class="w-3.5 h-3.5"></i><span>${escapeHTML(label)}</span>`;
+      if (typeof lucide !== 'undefined') lucide.createIcons();
+    }
+
+    function getResolvedFirebaseConfig() {
+      if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+        try {
+          return typeof __firebase_config === 'string' ? JSON.parse(__firebase_config) : __firebase_config;
+        } catch (e) {
+          console.error('Config environnement invalide:', e);
+        }
+      }
+      const savedCfg = localStorage.getItem(CLOUD_CFG_STORAGE_KEY);
+      if (savedCfg) {
+        try {
+          return JSON.parse(savedCfg);
+        } catch (e) {
+          console.error('Config cloud locale invalide:', e);
+        }
+      }
+      return BUILTIN_FIREBASE_CONFIG;
+    }
+
+    function getCloudDocRef(db) {
+      const appId = typeof __app_id !== 'undefined' ? __app_id : 'elites-du-belbe-prod';
+      const { doc } = window.__firebaseSDK;
+      return doc(db, 'artifacts', appId, 'public', 'data', 'cotisations_state', 'main_ledger');
+    }
+
+    async function initCloudSync() {
+      const sdk = window.__firebaseSDK;
+      const fbConfig = getResolvedFirebaseConfig();
+      if (!sdk || !fbConfig || !fbConfig.apiKey || !fbConfig.projectId) {
+        updateCloudBadge('local', 'Sauvegarde Locale (Cloud prêt)');
+        return;
+      }
+
+      try {
+        updateCloudBadge('syncing', 'Connexion Cloud...');
+        const app = sdk.initializeApp(fbConfig);
+        cloudAuth = sdk.getAuth(app);
+        cloudDb = sdk.getFirestore(app);
+
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await sdk.signInWithCustomToken(cloudAuth, __initial_auth_token);
+        } else {
+          await sdk.signInAnonymously(cloudAuth);
+        }
+
+        cloudUser = cloudAuth.currentUser;
+        if (!cloudUser) return;
+
+        const ledgerRef = getCloudDocRef(cloudDb);
+        const initialSnap = await sdk.getDoc(ledgerRef);
+
+        if (!initialSnap.exists()) {
+          await sdk.setDoc(ledgerRef, {
+            membersJson: JSON.stringify(appState.members),
+            treasurerConfig: appState.treasurerConfig,
+            security: appState.security,
+            transactions: appState.transactions,
+            updatedAt: Date.now()
+          });
+        }
+
+        if (cloudUnsubscribe) cloudUnsubscribe();
+        cloudUnsubscribe = sdk.onSnapshot(
+          ledgerRef,
+          (snap) => {
+            if (!snap.exists()) return;
+            const data = snap.data();
+            isApplyingCloudSnapshot = true;
+            try {
+              if (data.membersJson) {
+                appState.members = JSON.parse(data.membersJson);
+              }
+              if (data.treasurerConfig) {
+                appState.treasurerConfig = { ...appState.treasurerConfig, ...data.treasurerConfig };
+              }
+              if (data.security) {
+                appState.security = { ...appState.security, ...data.security };
+              }
+              if (Array.isArray(data.transactions)) {
+                appState.transactions = data.transactions;
+              }
+              localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+              refreshAllUI();
+              updateCloudBadge('online', 'Cloud Synchronisé 100%');
+            } finally {
+              isApplyingCloudSnapshot = false;
+            }
+          },
+          (err) => {
+            console.error('Erreur écoute Firestore:', err);
+            updateCloudBadge('local', 'Mode Hors-Ligne (Repli Local)');
+          }
+        );
+      } catch (err) {
+        console.error('Erreur initialisation Cloud:', err);
+        updateCloudBadge('local', 'Mode Local (Vérifiez Auth/Firestore)');
+      }
+    }
+
+    async function pushStateToCloud() {
+      if (!cloudDb || !cloudUser || isApplyingCloudSnapshot) return;
+      try {
+        updateCloudBadge('syncing', 'Synchronisation...');
+        const { setDoc } = window.__firebaseSDK;
+        const ledgerRef = getCloudDocRef(cloudDb);
+        await setDoc(ledgerRef, {
+          membersJson: JSON.stringify(appState.members),
+          treasurerConfig: appState.treasurerConfig,
+          security: appState.security,
+          transactions: appState.transactions,
+          updatedAt: Date.now()
+        });
+        updateCloudBadge('online', 'Cloud Synchronisé 100%');
+      } catch (err) {
+        console.error('Erreur sauvegarde Cloud:', err);
+        updateCloudBadge('local', 'Sauvegardé en local');
+      }
+    }
+
+    function openCloudConfigModal() {
+      requireAdminAction(() => {
+        const currentCfg = getResolvedFirebaseConfig();
+        document.getElementById('firebaseJsonInput').value = JSON.stringify(currentCfg, null, 2);
+        document.getElementById('cloudConfigModal').classList.remove('hidden');
+        if (typeof lucide !== 'undefined') lucide.createIcons();
+      });
+    }
+
+    function closeCloudConfigModal() {
+      document.getElementById('cloudConfigModal').classList.add('hidden');
+    }
+
+    async function saveCustomFirebaseConfig(event) {
+      event.preventDefault();
+      if (!isAdminUnlocked) return;
+      const raw = document.getElementById('firebaseJsonInput').value.trim();
+      try {
+        const parsed = JSON.parse(raw);
+        if (!parsed.apiKey || !parsed.projectId) {
+          showToast('JSON invalide : apiKey et projectId sont obligatoires.', 'error');
+          return;
+        }
+        localStorage.setItem(CLOUD_CFG_STORAGE_KEY, JSON.stringify(parsed, null, 2));
+        closeCloudConfigModal();
+        await initCloudSync();
+        showToast('Base de données Cloud connectée avec succès !', 'success');
+      } catch (e) {
+        showToast('Format JSON invalide. Vérifiez les accolades et guillemets.', 'error');
+      }
+    }
+
+    async function clearCustomFirebaseConfig() {
+      localStorage.removeItem(CLOUD_CFG_STORAGE_KEY);
+      closeCloudConfigModal();
+      await initCloudSync();
+      showToast('Configuration Firebase officielle restaurée.', 'info');
+    }
+
+    async function sha256Hex(message) {
+      const msgBuffer = new TextEncoder().encode(String(message));
+      if (window.crypto && window.crypto.subtle) {
+        const hashBuffer = await crypto.subtle.digest('SHA-256', msgBuffer);
+        const hashArray = Array.from(new Uint8Array(hashBuffer));
+        return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+      }
+      let h = 2166136261;
+      for (let i = 0; i < msgBuffer.length; i++) {
+        h ^= msgBuffer[i];
+        h += (h << 1) + (h << 4) + (h << 7) + (h << 8) + (h << 24);
+      }
+      return (h >>> 0).toString(16).padStart(8, '0');
+    }
+
+    // 3. APPLICATION STATE
+    let appState = {
+      members: [],
+      selectedMemberId: 1,
+      selectedOperator: 'Wave',
+      treasurerConfig: {
+        holder: 'Trésorerie Les Élites du Bëlbë',
+        groupName: 'Les Élites du Bëlbë',
+        groupMotto: 'Une seule famille, une grande force.',
+        customLogoDataUrl: '',
+        waveNumber: '77 392 06 33',
+        omNumber: '77 392 06 33',
+        waveQrDataUrl: '',
+        omQrDataUrl: ''
+      },
+      security: {
+        pinHash: '',
+        failedAttempts: 0,
+        lockoutUntil: 0,
+        usedTxRefs: []
+      },
+      transactions: []
+    };
+
+    let isAdminUnlocked = false;
+    let pendingAdminCallback = null;
+    let inactivityTimer = null;
+    let tempWaveQrData = '';
+    let tempOmQrData = '';
+    let tempLogoData = '';
+
+    function normalizePhone(phone) {
+      let digits = String(phone || '').replace(/\D/g, '');
+      if (digits.startsWith('221') && digits.length === 12) {
+        digits = digits.slice(3);
+      }
+      return digits;
+    }
+
+    function formatPhoneDisplay(phone) {
+      const clean = normalizePhone(phone);
+      if (clean.length === 9) {
+        return `${clean.slice(0,2)} ${clean.slice(2,5)} ${clean.slice(5,7)} ${clean.slice(7,9)}`;
+      }
+      return escapeHTML(phone);
+    }
+
+    function formatFCFA(amount) {
+      return Number(amount).toLocaleString('fr-FR') + ' FCFA';
+    }
+
+    // 4. INITIALIZATION & PERSISTENCE
+    async function initState() {
+      const defaultHash = await sha256Hex(DEFAULT_PIN_PLAINTEXT);
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        try {
+          const parsed = JSON.parse(saved);
+          if (parsed && Array.isArray(parsed.members) && parsed.members.length > 0) {
+            appState = {
+              ...appState,
+              ...parsed,
+              treasurerConfig: { ...appState.treasurerConfig, ...(parsed.treasurerConfig || {}) },
+              security: { ...appState.security, ...(parsed.security || {}) }
+            };
+            if (!appState.security.pinHash) {
+              appState.security.pinHash = defaultHash;
+            }
+            return;
+          }
+        } catch (e) {
+          console.error('Erreur lecture stockage sécurisé:', e);
+        }
+      }
+
+      appState.members = INITIAL_MEMBERS_DATA.map(m => ({
+        ...m,
+        payments: Array(12).fill(false)
+      }));
+      appState.security.pinHash = defaultHash;
+      saveState();
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      } catch (e) {
+        showToast('Espace de stockage local saturé (essayez une image QR plus légère).', 'warning');
+      }
+      pushStateToCloud();
+    }
+
+    function resetToDefaultData() {
+      localStorage.removeItem(STORAGE_KEY);
+      appState.members = INITIAL_MEMBERS_DATA.map(m => ({
+        ...m,
+        payments: Array(12).fill(false)
+      }));
+      appState.transactions = [];
+      appState.security.usedTxRefs = [];
+      appState.selectedMemberId = 1;
+      saveState();
+      refreshAllUI();
+      showToast('Données synchronisées avec Cotisations_Les_Elites_du_Belbe_3.xlsx.', 'info');
+    }
+
+    // 5. RBAC SECURITY & ADMIN PIN AUTHENTICATION
+    function updateSecurityUI() {
+      const badge = document.getElementById('securityRoleBadge');
+      const authBtn = document.getElementById('headerAuthBtn');
+      const tableNotice = document.getElementById('tableLockNotice');
+      const spotlightHint = document.getElementById('spotlight-lock-hint');
+      const memberPaymentCard = document.getElementById('memberPaymentInfoCard');
+      const submitBtnText = document.getElementById('submitPaymentBtnText');
+      const adminControls = document.querySelectorAll('.admin-only-control');
+
+      adminControls.forEach(el => {
+        if (isAdminUnlocked) {
+          el.classList.remove('hidden');
+        } else {
+          el.classList.add('hidden');
+        }
+      });
+
+      if (isAdminUnlocked) {
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-950 border border-emerald-500/50 text-emerald-300 font-bold';
+        badge.innerHTML = `<i data-lucide="unlock" class="w-3 h-3 text-emerald-400"></i><span>Mode Administrateur : Contrôle Complet</span>`;
+        authBtn.className = 'inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-rose-600 hover:bg-rose-500 text-white font-bold transition cursor-pointer';
+        authBtn.innerHTML = `<i data-lucide="lock" class="w-3 h-3"></i><span>Déconnexion Admin</span>`;
+        if (tableNotice) {
+          tableNotice.textContent = 'Mode Administrateur actif : cliquez sur une case pour cocher ✔ ou décocher, ou ajoutez un membre.';
+          tableNotice.className = 'text-emerald-700 font-semibold';
+        }
+        if (spotlightHint) {
+          spotlightHint.innerHTML = `<i data-lucide="unlock" class="w-3.5 h-3.5 text-emerald-600"></i><span class="text-emerald-700 font-semibold">Mode Administrateur : cliquez sur un mois pour pointer/dépointer</span>`;
+        }
+        if (memberPaymentCard) memberPaymentCard.classList.add('hidden');
+        if (submitBtnText) submitBtnText.textContent = 'Valider le paiement & Cocher automatiquement';
+      } else {
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-royal-800 border border-gold-500/30 text-gold-300 font-semibold';
+        badge.innerHTML = `<i data-lucide="lock" class="w-3 h-3 text-amber-400"></i><span>Mode Visiteur : Consultation &amp; Paiement uniquement</span>`;
+        authBtn.className = 'inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-gold-500 hover:bg-gold-400 text-royal-950 font-bold transition cursor-pointer';
+        authBtn.innerHTML = `<i data-lucide="key-round" class="w-3 h-3"></i><span>Connexion Admin</span>`;
+        if (tableNotice) {
+          tableNotice.textContent = 'Mode visiteur (lecture seule) : modification et ajout réservés à l\'Administrateur.';
+          tableNotice.className = 'text-amber-700 font-semibold';
+        }
+        if (spotlightHint) {
+          spotlightHint.innerHTML = `<i data-lucide="lock" class="w-3.5 h-3.5 text-gold-600"></i><span>Consultation seule — Modification et ajout réservés à l'Administrateur</span>`;
+        }
+        if (memberPaymentCard) memberPaymentCard.classList.remove('hidden');
+        if (submitBtnText) submitBtnText.textContent = 'Enregistrer le paiement & Cocher automatiquement';
+      }
+      if (typeof lucide !== 'undefined') lucide.createIcons();
+    }
+
+    function resetInactivityTimer() {
+      if (inactivityTimer) clearTimeout(inactivityTimer);
+      if (isAdminUnlocked) {
+        inactivityTimer = setTimeout(() => {
+          isAdminUnlocked = false;
+          updateSecurityUI();
+          refreshAllUI();
+          showToast('Session Trésorier verrouillée automatiquement par sécurité (inactivité).', 'info');
+        }, INACTIVITY_TIMEOUT_MS);
+      }
+    }
+
+    ['click', 'keydown', 'touchstart'].forEach(evt => {
+      document.addEventListener(evt, () => {
+        if (isAdminUnlocked) resetInactivityTimer();
+      }, { passive: true });
+    });
+
+    function toggleAdminAuthModal() {
+      if (isAdminUnlocked) {
+        isAdminUnlocked = false;
+        if (inactivityTimer) clearTimeout(inactivityTimer);
+        updateSecurityUI();
+        refreshAllUI();
+        showToast('Session Trésorier verrouillée.', 'info');
+        return;
+      }
+      openAdminAuthModal();
+    }
+
+    function openAdminAuthModal(callback = null) {
+      pendingAdminCallback = callback;
+      document.getElementById('adminPinInput').value = '';
+      checkLockoutStatus();
+      document.getElementById('adminAuthModal').classList.remove('hidden');
+      setTimeout(() => document.getElementById('adminPinInput').focus(), 100);
+    }
+
+    function closeAdminAuthModal() {
+      document.getElementById('adminAuthModal').classList.add('hidden');
+      pendingAdminCallback = null;
+    }
+
+    function requireAdminAction(actionFn) {
+      if (isAdminUnlocked) {
+        resetInactivityTimer();
+        actionFn();
+      } else {
+        openAdminAuthModal(actionFn);
+      }
+    }
+
+    function checkLockoutStatus() {
+      const now = Date.now();
+      const fb = document.getElementById('adminLockoutFeedback');
+      const btn = document.getElementById('adminLoginSubmitBtn');
+      if (appState.security.lockoutUntil > now) {
+        const secs = Math.ceil((appState.security.lockoutUntil - now) / 1000);
+        fb.textContent = `Sécurité anti-intrusion : trop de tentatives. Réessayez dans ${secs}s.`;
+        fb.classList.remove('hidden');
+        btn.disabled = true;
+        btn.classList.add('opacity-50');
+        return true;
+      }
+      fb.classList.add('hidden');
+      btn.disabled = false;
+      btn.classList.remove('opacity-50');
+      return false;
+    }
+
+    async function handleAdminLogin(event) {
+      event.preventDefault();
+      if (checkLockoutStatus()) return;
+
+      const enteredPin = document.getElementById('adminPinInput').value.trim();
+      const enteredHash = await sha256Hex(enteredPin);
+
+      if (enteredHash === appState.security.pinHash) {
+        isAdminUnlocked = true;
+        appState.security.failedAttempts = 0;
+        appState.security.lockoutUntil = 0;
+        saveState();
+        resetInactivityTimer();
+        const cb = pendingAdminCallback;
+        closeAdminAuthModal();
+        updateSecurityUI();
+        refreshAllUI();
+        showToast('Accès Trésorier déverrouillé avec succès !', 'success');
+        if (typeof cb === 'function') cb();
+      } else {
+        appState.security.failedAttempts = (appState.security.failedAttempts || 0) + 1;
+        if (appState.security.failedAttempts >= 4) {
+          appState.security.lockoutUntil = Date.now() + 30000;
+          appState.security.failedAttempts = 0;
+        }
+        saveState();
+        checkLockoutStatus();
+        showToast('Code PIN incorrect.', 'error');
+      }
+    }
+
+    function openChangePinModal() {
+      requireAdminAction(() => {
+        document.getElementById('oldPinInput').value = '';
+        document.getElementById('newPinInput').value = '';
+        document.getElementById('changePinModal').classList.remove('hidden');
+      });
+    }
+
+    function closeChangePinModal() {
+      document.getElementById('changePinModal').classList.add('hidden');
+    }
+
+    async function handleChangePin(event) {
+      event.preventDefault();
+      const oldPin = document.getElementById('oldPinInput').value.trim();
+      const newPin = document.getElementById('newPinInput').value.trim();
+      const oldHash = await sha256Hex(oldPin);
+
+      if (oldHash !== appState.security.pinHash) {
+        showToast('Le code PIN actuel est incorrect.', 'error');
+        return;
+      }
+      if (newPin.length < 4) {
+        showToast('Le nouveau code PIN doit contenir au moins 4 caractères.', 'warning');
+        return;
+      }
+
+      appState.security.pinHash = await sha256Hex(newPin);
+      saveState();
+      closeChangePinModal();
+      showToast('Nouveau Code PIN chiffré (SHA-256) enregistré !', 'success');
+    }
+
+    // 6. UI TOAST SYSTEM
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      const colors = {
+        success: 'bg-emerald-700 text-white border-emerald-500',
+        info: 'bg-royal-900 text-gold-200 border-gold-500/50',
+        warning: 'bg-amber-500 text-royal-950 border-amber-400',
+        error: 'bg-rose-700 text-white border-rose-500'
+      };
+      const iconName = type === 'success' ? 'check-circle-2' : type === 'error' ? 'alert-circle' : 'shield';
+
+      toast.className = `pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl shadow-xl border text-xs sm:text-sm font-medium transition-all duration-300 transform translate-y-2 opacity-0 ${colors[type] || colors.info}`;
+      toast.innerHTML = `
+        <i data-lucide="${iconName}" class="w-5 h-5 shrink-0"></i>
+        <span class="flex-1">${escapeHTML(message)}</span>
+      `;
+      container.appendChild(toast);
+      if (typeof lucide !== 'undefined') lucide.createIcons();
+
+      requestAnimationFrame(() => {
+        toast.classList.remove('translate-y-2', 'opacity-0');
+      });
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 4200);
+    }
+
+    // 7. TAB NAVIGATION
+    function switchTab(tabId) {
+      document.querySelectorAll('.tab-view').forEach(el => el.classList.add('hidden'));
+      document.getElementById(`view-${tabId}`).classList.remove('hidden');
+
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.classList.remove('bg-gradient-to-r', 'from-gold-400', 'to-gold-500', 'text-royal-950', 'shadow-sm', 'font-bold');
+        btn.classList.add('text-gold-100/80', 'hover:bg-white/10', 'font-medium');
+      });
+
+      const activeBtn = document.getElementById(`tab-${tabId}`);
+      if (activeBtn) {
+        activeBtn.classList.remove('text-gold-100/80', 'hover:bg-white/10', 'font-medium');
+        activeBtn.classList.add('bg-gradient-to-r', 'from-gold-400', 'to-gold-500', 'text-royal-950', 'shadow-sm', 'font-bold');
+      }
+
+      if (tabId === 'payment') {
+        updatePaymentPreview();
+        renderActiveQrCode();
+      }
+    }
+
+    // 8. KPI & GLOBAL METRICS RENDERING
+    function updateKPIs() {
+      const totalMembers = appState.members.length;
+      let totalPaidMonths = 0;
+
+      appState.members.forEach(m => {
+        totalPaidMonths += m.payments.filter(Boolean).length;
+      });
+
+      const totalCollected = totalPaidMonths * MONTHLY_FEE;
+      const totalExpectedCurrentMembers = totalMembers * 12 * MONTHLY_FEE;
+      const recoveryRate = totalExpectedCurrentMembers > 0
+        ? Math.round((totalCollected / totalExpectedCurrentMembers) * 100)
+        : 0;
+
+      document.getElementById('kpi-members-count').textContent = totalMembers;
+      document.getElementById('nav-member-count').textContent = totalMembers;
+      document.getElementById('kpi-total-collected').textContent = totalCollected.toLocaleString('fr-FR');
+      document.getElementById('kpi-total-target').textContent = `Sur ${totalExpectedCurrentMembers.toLocaleString('fr-FR')} FCFA (${totalMembers} membres)`;
+      document.getElementById('kpi-recovery-rate').textContent = `${recoveryRate}%`;
+      document.getElementById('kpi-recovery-bar').style.width = `${recoveryRate}%`;
+
+      document.getElementById('kpi-wave-num').textContent = formatPhoneDisplay(appState.treasurerConfig.waveNumber);
+      document.getElementById('kpi-om-num').textContent = formatPhoneDisplay(appState.treasurerConfig.omNumber);
+      document.getElementById('pay-card-wave-num').textContent = formatPhoneDisplay(appState.treasurerConfig.waveNumber);
+      document.getElementById('pay-card-om-num').textContent = formatPhoneDisplay(appState.treasurerConfig.omNumber);
+      document.getElementById('webhook-dest-preview').textContent = formatPhoneDisplay(appState.treasurerConfig.waveNumber);
+
+      selectOperator(appState.selectedOperator, false);
+
+      const slotsLeft = Math.max(0, MAX_MEMBERS - totalMembers);
+      const slotsSpan = document.getElementById('btn-slots-left');
+      if (slotsSpan) slotsSpan.textContent = slotsLeft;
+      const dirSlotsSpan = document.getElementById('dir-slots-left');
+      if (dirSlotsSpan) dirSlotsSpan.textContent = slotsLeft;
+    }
+
+    // 9. MEMBER SPOTLIGHT & DIRECTORY (TAB 1)
+    function populateCityFilter() {
+      const select = document.getElementById('cityFilterSelect');
+      const currentVal = select.value;
+      const cities = [...new Set(appState.members.map(m => m.adresse.trim().toUpperCase()))].sort();
+
+      select.innerHTML = '<option value="">Toutes les localités</option>';
+      cities.forEach(city => {
+        const opt = document.createElement('option');
+        opt.value = city;
+        opt.textContent = city;
+        select.appendChild(opt);
+      });
+      select.value = currentVal;
+    }
+
+    function selectMemberForSpotlight(memberId) {
+      appState.selectedMemberId = memberId;
+      renderSpotlight();
+      renderMemberCards();
+    }
+
+    function renderSpotlight() {
+      const member = appState.members.find(m => m.id === appState.selectedMemberId) || appState.members[0];
+      if (!member) return;
+
+      const paidCount = member.payments.filter(Boolean).length;
+      const paidAmount = paidCount * MONTHLY_FEE;
+      const remainingAmount = (12 - paidCount) * MONTHLY_FEE;
+
+      const initials = `${member.prenom.charAt(0)}${member.nom.charAt(0)}`.toUpperCase();
+      document.getElementById('spotlight-avatar').textContent = initials;
+      document.getElementById('spotlight-id').textContent = `#${String(member.id).padStart(2, '0')}`;
+      document.getElementById('spotlight-name').textContent = `${member.prenom} ${member.nom}`;
+      document.getElementById('spotlight-phone').textContent = formatPhoneDisplay(member.telephone);
+      document.getElementById('spotlight-city').textContent = member.adresse;
+
+      const badge = document.getElementById('spotlight-status-badge');
+      if (paidCount === 12) {
+        badge.textContent = 'Soldé (12/12)';
+        badge.className = 'px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/25 text-emerald-200 border border-emerald-400/40';
+      } else if (paidCount > 0) {
+        badge.textContent = `${paidCount} mois réglé(s)`;
+        badge.className = 'px-2.5 py-0.5 rounded-full text-xs font-semibold bg-sky-500/25 text-sky-200 border border-sky-400/40';
+      } else {
+        badge.textContent = 'En attente de cotisation';
+        badge.className = 'px-2.5 py-0.5 rounded-full text-xs font-semibold bg-gold-500/20 text-gold-200 border border-gold-400/30';
+      }
+
+      document.getElementById('spotlight-paid-months').textContent = `${paidCount} / 12`;
+      document.getElementById('spotlight-paid-amount').textContent = formatFCFA(paidAmount);
+      document.getElementById('spotlight-remaining-amount').textContent = formatFCFA(remainingAmount);
+
+      const grid = document.getElementById('spotlight-months-grid');
+      grid.innerHTML = '';
+
+      MONTHS.forEach((monthLabel, idx) => {
+        const isPaid = member.payments[idx];
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.onclick = () => requireAdminAction(() => toggleMemberMonth(member.id, idx));
+        btn.className = isPaid
+          ? 'p-3 rounded-xl border-2 border-emerald-500 bg-emerald-50/80 text-left transition hover:bg-emerald-100/70 cursor-pointer flex items-center justify-between'
+          : 'p-3 rounded-xl border border-slate-200 bg-white hover:border-gold-400 text-left transition cursor-pointer flex items-center justify-between';
+
+        btn.innerHTML = `
+          <div>
+            <p class="text-xs font-bold ${isPaid ? 'text-emerald-900' : 'text-slate-700'}">${escapeHTML(monthLabel)}</p>
+            <p class="text-[11px] ${isPaid ? 'text-emerald-600 font-semibold' : 'text-slate-400'}">${isPaid ? 'Payé (500 F)' : 'Non payé'}</p>
+          </div>
+          <div class="w-6 h-6 rounded-lg flex items-center justify-center ${isPaid ? 'bg-emerald-500 text-white' : 'bg-slate-100 text-slate-300'}">
+            <i data-lucide="check" class="w-4 h-4"></i>
+          </div>
+        `;
+        grid.appendChild(btn);
+      });
+
+      if (typeof lucide !== 'undefined') lucide.createIcons();
+    }
+
+    function filterMemberCards() {
+      const clearBtn = document.getElementById('clearMemberSearchBtn');
+      const searchVal = document.getElementById('memberSearchInput').value.trim();
+      if (clearBtn) {
+        if (searchVal.length > 0) clearBtn.classList.remove('hidden');
+        else clearBtn.classList.add('hidden');
+      }
+      renderMemberCards();
+    }
+
+    function clearMemberSearch() {
+      const input = document.getElementById('memberSearchInput');
+      if (input) {
+        input.value = '';
+        input.focus();
+      }
+      filterMemberCards();
+    }
+
+    function normalizeSearchText(text) {
+      return String(text || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    function renderMemberCards() {
+      const rawQuery = document.getElementById('memberSearchInput').value.trim();
+      const query = normalizeSearchText(rawQuery);
+      const queryDigits = rawQuery.replace(/\D/g, '');
+      const cityFilter = normalizeSearchText(document.getElementById('cityFilterSelect').value);
+      const statusFilter = document.getElementById('statusFilterSelect').value;
+
+      const filtered = appState.members.filter(m => {
+        const paidCount = m.payments.filter(Boolean).length;
+        const memberNormText = normalizeSearchText(`${m.id} ${m.nom} ${m.prenom} ${m.adresse} ${m.telephone}`);
+        const memberDigits = normalizePhone(m.telephone);
+
+        const matchesText = !query || memberNormText.includes(query);
+        const matchesDigits = queryDigits.length >= 2 && memberDigits.includes(queryDigits);
+        const matchesId = query && String(m.id) === query;
+        const matchesQuery = !query || matchesText || matchesDigits || matchesId;
+
+        const matchesCity = !cityFilter || normalizeSearchText(m.adresse) === cityFilter;
+
+        let matchesStatus = true;
+        if (statusFilter === 'sold') matchesStatus = paidCount === 12;
+        else if (statusFilter === 'partial') matchesStatus = paidCount > 0 && paidCount < 12;
+        else if (statusFilter === 'unpaid') matchesStatus = paidCount === 0;
+
+        return matchesQuery && matchesCity && matchesStatus;
+      });
+
+      document.getElementById('filtered-count').textContent = filtered.length;
+      const container = document.getElementById('memberCardsGrid');
+      container.innerHTML = '';
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="col-span-full bg-white rounded-2xl p-8 text-center border border-slate-200 space-y-2">
+            <p class="text-sm font-bold text-royal-900">Aucun membre trouvé pour « ${escapeHTML(rawQuery)} ».</p>
+            <p class="text-xs text-slate-500">Vérifiez l'orthographe, le numéro ou réinitialisez les filtres.</p>
+            <button type="button" onclick="resetMemberFilters()" class="mt-2 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-royal-900 text-gold-300 text-xs font-bold cursor-pointer">
+              Réinitialiser la recherche
+            </button>
+          </div>
+        `;
+        return;
+      }
+
+      filtered.forEach(m => {
+        const paidCount = m.payments.filter(Boolean).length;
+        const totalFCFA = paidCount * MONTHLY_FEE;
+        const isSelected = m.id === appState.selectedMemberId;
+
+        const card = document.createElement('div');
+        card.onclick = () => selectMemberForSpotlight(m.id);
+        card.className = `p-4 rounded-2xl border transition cursor-pointer flex flex-col justify-between ${
+          isSelected
+            ? 'bg-gold-100/40 border-gold-500 ring-2 ring-gold-500/20 shadow-sm'
+            : 'bg-white border-slate-200/90 hover:border-gold-400 hover:shadow-xs'
+        }`;
+
+        card.innerHTML = `
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5">
+                <span class="text-[11px] font-mono font-bold text-gold-700">#${String(m.id).padStart(2, '0')}</span>
+                <h4 class="font-bold text-sm text-royal-900 truncate">${escapeHTML(m.prenom)} ${escapeHTML(m.nom)}</h4>
+              </div>
+              <div class="flex items-center gap-3 text-xs text-slate-500 mt-1">
+                <span class="font-mono">${formatPhoneDisplay(m.telephone)}</span>
+                <span>•</span>
+                <span class="truncate">${escapeHTML(m.adresse)}</span>
+              </div>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                paidCount === 12
+                  ? 'bg-emerald-100 text-emerald-700'
+                  : paidCount > 0
+                  ? 'bg-sky-100 text-sky-700'
+                  : 'bg-slate-100 text-slate-600'
+              }">${paidCount}/12</span>
+              <button type="button" onclick="event.stopPropagation(); openEditMemberModal(${m.id})" title="Modifier" class="admin-only-control ${isAdminUnlocked ? '' : 'hidden'} p-1 rounded-lg hover:bg-gold-200 text-royal-900 cursor-pointer">
+                <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+              </button>
+              <button type="button" onclick="event.stopPropagation(); openDeleteMemberModal(${m.id})" title="Supprimer" class="admin-only-control ${isAdminUnlocked ? '' : 'hidden'} p-1 rounded-lg hover:bg-rose-100 text-rose-700 cursor-pointer">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          </div>
+          <div class="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-xs">
+            <span class="text-slate-500">Versé : <strong class="text-emerald-700">${formatFCFA(totalFCFA)}</strong></span>
+            <span class="font-bold text-gold-700">Voir la fiche →</span>
+          </div>
+        `;
+        container.appendChild(card);
+      });
+      if (typeof lucide !== 'undefined') lucide.createIcons();
+    }
+
+    function resetMemberFilters() {
+      document.getElementById('memberSearchInput').value = '';
+      document.getElementById('cityFilterSelect').value = '';
+      document.getElementById('statusFilterSelect').value = '';
+      filterMemberCards();
+    }
+
+    function goToPayForSpotlight() {
+      const sel = document.getElementById('payMemberSelect');
+      if (sel) sel.value = String(appState.selectedMemberId);
+      switchTab('payment');
+    }
+
+    // 10. MOBILE MONEY PAYMENT, OPERATOR SELECTION & SMS AUTO-CHECK
+    function selectOperator(operator, refreshQr = true) {
+      appState.selectedOperator = operator;
+      const isWave = operator === 'Wave';
+
+      const waveCard = document.getElementById('operator-card-wave');
+      const omCard = document.getElementById('operator-card-om');
+      const showcase = document.getElementById('qrPaymentShowcase');
+      const submitBtn = document.getElementById('submitPaymentBtn');
+      const numDisplay = document.getElementById('instr-treasurer-number');
+
+      if (waveCard && omCard) {
+        if (isWave) {
+          waveCard.className = 'relative flex items-center gap-3.5 p-4 rounded-2xl border-2 border-wave bg-sky-50/70 cursor-pointer transition shadow-xs';
+          omCard.className = 'relative flex items-center gap-3.5 p-4 rounded-2xl border-2 border-slate-200 hover:border-om/60 bg-white cursor-pointer transition';
+        } else {
+          omCard.className = 'relative flex items-center gap-3.5 p-4 rounded-2xl border-2 border-om bg-orange-50/70 cursor-pointer transition shadow-xs';
+          waveCard.className = 'relative flex items-center gap-3.5 p-4 rounded-2xl border-2 border-slate-200 hover:border-wave/60 bg-white cursor-pointer transition';
+        }
+      }
+
+      if (showcase) {
+        showcase.className = isWave
+          ? 'p-4 sm:p-5 rounded-2xl bg-sky-50/70 border-2 border-wave/50 flex flex-col sm:flex-row items-center gap-5 transition'
+          : 'p-4 sm:p-5 rounded-2xl bg-orange-50/70 border-2 border-om/50 flex flex-col sm:flex-row items-center gap-5 transition';
+      }
+
+      if (submitBtn) {
+        submitBtn.className = isWave
+          ? 'w-full py-3.5 px-5 rounded-xl bg-wave hover:bg-sky-400 text-slate-950 font-extrabold text-sm sm:text-base shadow-md transition flex items-center justify-center gap-2 cursor-pointer'
+          : 'w-full py-3.5 px-5 rounded-xl bg-om hover:bg-orange-500 text-white font-extrabold text-sm sm:text-base shadow-md transition flex items-center justify-center gap-2 cursor-pointer';
+      }
+
+      if (numDisplay) {
+        const rawNum = isWave ? appState.treasurerConfig.waveNumber : appState.treasurerConfig.omNumber;
+        numDisplay.textContent = formatPhoneDisplay(rawNum);
+      }
+
+      if (refreshQr) {
+        renderActiveQrCode();
+      }
+    }
+
+    function copyTreasurerNumber() {
+      const isWave = appState.selectedOperator === 'Wave';
+      const num = normalizePhone(isWave ? appState.treasurerConfig.waveNumber : appState.treasurerConfig.omNumber);
+      const tempInput = document.createElement('input');
+      tempInput.value = num;
+      document.body.appendChild(tempInput);
+      tempInput.select();
+      document.execCommand('copy');
+      document.body.removeChild(tempInput);
+      showToast(`Numéro ${appState.selectedOperator} (${formatPhoneDisplay(num)}) copié !`, 'info');
+    }
+
+    function setPayMonths(count) {
+      const input = document.getElementById('payMonthsCount');
+      if (input) input.value = count;
+      document.querySelectorAll('.month-preset-btn').forEach(btn => {
+        const isMatch = Number(btn.dataset.months) === count;
+        btn.className = isMatch
+          ? 'month-preset-btn py-2 px-2 rounded-xl border-2 border-gold-500 bg-gold-100/70 text-royal-900 font-bold text-xs text-center cursor-pointer transition'
+          : 'month-preset-btn py-2 px-2 rounded-xl border border-slate-200 hover:border-gold-400 text-slate-700 font-bold text-xs text-center cursor-pointer transition';
+      });
+      updatePaymentPreview();
+      renderActiveQrCode();
+    }
+
+    function getUnpaidMonthIndices(member, count) {
+      const indices = [];
+      for (let i = 0; i < MONTHS.length && indices.length < count; i++) {
+        if (!member.payments[i]) {
+          indices.push(i);
+        }
+      }
+      return indices;
+    }
+
+    function updatePaymentPreview() {
+      const select = document.getElementById('payMemberSelect');
+      const countInput = document.getElementById('payMonthsCount');
+      if (!select || !countInput) return;
+
+      const memberId = Number(select.value);
+      const member = appState.members.find(m => m.id === memberId);
+      const requested = Math.max(1, Math.min(12, Number(countInput.value) || 1));
+
+      if (!member) return;
+
+      const targetIndices = getUnpaidMonthIndices(member, requested);
+      const effectiveMonths = targetIndices.length;
+      const totalAmount = (effectiveMonths > 0 ? effectiveMonths : requested) * MONTHLY_FEE;
+
+      const previewEl = document.getElementById('payTargetMonthsPreview');
+      const amountEl = document.getElementById('payTotalAmountDisplay');
+      const helperEl = document.getElementById('qrAmountHelper');
+
+      if (effectiveMonths === 0) {
+        previewEl.textContent = 'Tous les 12 mois sont déjà soldés ✔';
+        amountEl.textContent = '0 FCFA';
+        if (helperEl) helperEl.textContent = '0 FCFA (Soldé)';
+      } else {
+        previewEl.textContent = targetIndices.map(i => MONTHS[i]).join(', ');
+        amountEl.textContent = formatFCFA(totalAmount);
+        if (helperEl) helperEl.textContent = formatFCFA(totalAmount);
+      }
+    }
+
+    async function applyAutoCheckPayment(member, monthsCount, operator, txRef) {
+      const cleanRef = String(txRef || '').trim().toUpperCase();
+      if (cleanRef && appState.security.usedTxRefs.includes(cleanRef)) {
+        showToast(`Sécurité Anti-Doublon : la référence "${cleanRef}" a déjà été enregistrée !`, 'error');
+        return false;
+      }
+
+      const targetIndices = getUnpaidMonthIndices(member, monthsCount);
+      if (targetIndices.length === 0) {
+        showToast(`${member.prenom} ${member.nom} a déjà soldé les 12 mois de l'année !`, 'warning');
+        return false;
+      }
+
+      targetIndices.forEach(idx => {
+        member.payments[idx] = true;
+      });
+
+      const paidAmount = targetIndices.length * MONTHLY_FEE;
+      const generatedId = cleanRef || `${operator === 'Wave' ? 'WV' : 'OM'}-${Date.now().toString().slice(-6)}`;
+      if (cleanRef) {
+        appState.security.usedTxRefs.push(cleanRef);
+      }
+
+      const timestamp = new Date().toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' });
+      const seal = (await sha256Hex(`${generatedId}|${member.id}|${paidAmount}|${timestamp}`)).slice(0, 12).toUpperCase();
+
+      const txRecord = {
+        id: generatedId,
+        date: timestamp,
+        memberId: member.id,
+        memberName: `${member.prenom} ${member.nom}`,
+        phone: formatPhoneDisplay(member.telephone),
+        operator,
+        receiverNumber: operator === 'Wave' ? appState.treasurerConfig.waveNumber : appState.treasurerConfig.omNumber,
+        amount: paidAmount,
+        months: targetIndices.map(i => MONTHS[i]),
+        seal
+      };
+
+      appState.transactions.unshift(txRecord);
+      appState.selectedMemberId = member.id;
+      saveState();
+      refreshAllUI();
+      renderReceipt(txRecord);
+      showToast(`Paiement ${operator} validé : ${targetIndices.length} mois cochés ✔ pour ${member.prenom} ${member.nom} !`, 'success');
+      return true;
+    }
+
+    async function processMobilePayment(event) {
+      event.preventDefault();
+      const memberId = Number(document.getElementById('payMemberSelect').value);
+      const member = appState.members.find(m => m.id === memberId);
+      if (!member) return;
+
+      const monthsCount = Math.max(1, Math.min(12, Number(document.getElementById('payMonthsCount').value) || 1));
+      const txRef = document.getElementById('payTxReferenceInput').value.trim();
+
+      const ok = await applyAutoCheckPayment(member, monthsCount, appState.selectedOperator, txRef);
+      if (ok) {
+        document.getElementById('payTxReferenceInput').value = '';
+      }
+    }
+
+    function fillSampleSms(operator) {
+      const member = appState.members.find(m => m.id === appState.selectedMemberId) || appState.members[0];
+      const box = document.getElementById('smsWebhookInput');
+      if (operator === 'Wave') {
+        box.value = `Wave: Vous avez recu 1000 FCFA de ${member.prenom} ${member.nom} (${member.telephone}). Ref: WV${Math.floor(100000 + Math.random() * 900000)}`;
+      } else {
+        box.value = `Orange Money: Transfert de 1500 FCFA recu du ${member.telephone} (${member.prenom} ${member.nom}). ID: OM.${Math.floor(100000 + Math.random() * 900000)}`;
+      }
+    }
+
+    async function parseAndApplySmsWebhook() {
+      const text = document.getElementById('smsWebhookInput').value.trim();
+      if (!text) {
+        showToast('Veuillez coller le SMS de confirmation Wave ou Orange Money.', 'warning');
+        return;
+      }
+
+      const operator = /orange|om\b/i.test(text) ? 'Orange Money' : 'Wave';
+      const amountMatch = text.match(/(\d[\d\s]*)\s*(?:fcfa|f\b|cfa)/i);
+      const amount = amountMatch ? Number(amountMatch[1].replace(/\s+/g, '')) : 0;
+
+      if (!amount || amount < MONTHLY_FEE) {
+        showToast('Montant invalide ou inférieur à 500 FCFA dans le SMS.', 'error');
+        return;
+      }
+
+      const phoneMatches = text.match(/(?:7[05678][\s.-]?\d{3}[\s.-]?\d{2}[\s.-]?\d{2})/g) || [];
+      let matchedMember = null;
+
+      for (const rawPhone of phoneMatches) {
+        const clean = normalizePhone(rawPhone);
+        const found = appState.members.find(m => normalizePhone(m.telephone) === clean);
+        if (found) {
+          matchedMember = found;
+          break;
+        }
+      }
+
+      if (!matchedMember) {
+        const normText = normalizeSearchText(text);
+        matchedMember = appState.members.find(m =>
+          normText.includes(normalizeSearchText(m.prenom)) && normText.includes(normalizeSearchText(m.nom))
+        );
+      }
+
+      if (!matchedMember) {
+        showToast('Aucun membre reconnu via le numéro de téléphone du SMS.', 'error');
+        return;
+      }
+
+      const refMatch = text.match(/(?:ref|id|txn)\s*[:.-]?\s*([a-z0-9.-]+)/i);
+      const txRef = refMatch ? refMatch[1] : '';
+      const monthsCount = Math.floor(amount / MONTHLY_FEE);
+
+      const ok = await applyAutoCheckPayment(matchedMember, monthsCount, operator, txRef);
+      if (ok) {
+        document.getElementById('smsWebhookInput').value = '';
+      }
+    }
+
+    // 10B. QR CODE RENDERING & ZOOM MODAL
+    function getActiveQrPayload() {
+      const op = appState.selectedOperator;
+      const phone = op === 'Wave' ? appState.treasurerConfig.waveNumber : appState.treasurerConfig.omNumber;
+      const count = Number(document.getElementById('payMonthsCount')?.value) || 1;
+      const amount = count * MONTHLY_FEE;
+      return `${op.toUpperCase()} | ${phone} | MONTANT: ${amount} FCFA | LES ELITES DU BELBE`;
+    }
+
+    function renderActiveQrCode() {
+      const op = appState.selectedOperator;
+      const customImg = document.getElementById('activeQrCustomImg');
+      const autoCanvas = document.getElementById('activeQrAutoCanvas');
+      const badge = document.getElementById('qrBadgeLabel');
+      if (!customImg || !autoCanvas) return;
+
+      const customDataUrl = op === 'Wave'
+        ? appState.treasurerConfig.waveQrDataUrl
+        : appState.treasurerConfig.omQrDataUrl;
+
+      if (badge) {
+        badge.textContent = `QR Code Officiel ${op}`;
+        badge.className = op === 'Wave'
+          ? 'px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-wave/20 text-sky-900'
+          : 'px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-om/20 text-orange-900';
+      }
+
+      if (customDataUrl) {
+        customImg.src = customDataUrl;
+        customImg.classList.remove('hidden');
+        autoCanvas.classList.add('hidden');
+      } else {
+        customImg.classList.add('hidden');
+        autoCanvas.classList.remove('hidden');
+        autoCanvas.innerHTML = '';
+        if (typeof QRCode !== 'undefined') {
+          new QRCode(autoCanvas, {
+            text: getActiveQrPayload(),
+            width: 136,
+            height: 136,
+            colorDark: '#0D0D11',
+            colorLight: '#FFFFFF',
+            correctLevel: QRCode.CorrectLevel.M
+          });
+        }
+      }
+    }
+
+    function openQrZoomModal() {
+      const op = appState.selectedOperator;
+      const customDataUrl = op === 'Wave'
+        ? appState.treasurerConfig.waveQrDataUrl
+        : appState.treasurerConfig.omQrDataUrl;
+      const phone = op === 'Wave' ? appState.treasurerConfig.waveNumber : appState.treasurerConfig.omNumber;
+      const count = Number(document.getElementById('payMonthsCount')?.value) || 1;
+      const amount = count * MONTHLY_FEE;
+
+      const zoomImg = document.getElementById('zoomQrImg');
+      const zoomCanvas = document.getElementById('zoomQrCanvas');
+      const badge = document.getElementById('zoomModalBadge');
+
+      badge.textContent = `QR Code Officiel ${op}`;
+      badge.className = op === 'Wave'
+        ? 'px-3 py-1 rounded-full text-xs font-extrabold bg-wave/20 text-sky-900'
+        : 'px-3 py-1 rounded-full text-xs font-extrabold bg-om/20 text-orange-900';
+
+      document.getElementById('zoomModalPhone').textContent = formatPhoneDisplay(phone);
+      document.getElementById('zoomModalAmount').textContent = `Montant exact : ${formatFCFA(amount)}`;
+
+      if (customDataUrl) {
+        zoomImg.src = customDataUrl;
+        zoomImg.classList.remove('hidden');
+        zoomCanvas.classList.add('hidden');
+      } else {
+        zoomImg.classList.add('hidden');
+        zoomCanvas.classList.remove('hidden');
+        zoomCanvas.innerHTML = '';
+        if (typeof QRCode !== 'undefined') {
+          new QRCode(zoomCanvas, {
+            text: getActiveQrPayload(),
+            width: 224,
+            height: 224,
+            colorDark: '#0D0D11',
+            colorLight: '#FFFFFF',
+            correctLevel: QRCode.CorrectLevel.M
+          });
+        }
+      }
+
+      document.getElementById('qrZoomModal').classList.remove('hidden');
+    }
+
+    function closeQrZoomModal() {
+      document.getElementById('qrZoomModal').classList.add('hidden');
+    }
+
+    function handleQrImageUpload(event, operator) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const dataUrl = e.target.result;
+        if (operator === 'Wave') {
+          tempWaveQrData = dataUrl;
+          document.getElementById('cfgWaveQrPreview').src = dataUrl;
+          document.getElementById('cfgWaveQrPreview').classList.remove('hidden');
+          document.getElementById('cfgWaveQrPlaceholder').classList.add('hidden');
+        } else {
+          tempOmQrData = dataUrl;
+          document.getElementById('cfgOmQrPreview').src = dataUrl;
+          document.getElementById('cfgOmQrPreview').classList.remove('hidden');
+          document.getElementById('cfgOmQrPlaceholder').classList.add('hidden');
+        }
+        showToast(`Image QR Code ${operator} chargée ! Cliquez sur Enregistrer.`, 'info');
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function clearCustomQr(operator) {
+      if (operator === 'Wave') {
+        tempWaveQrData = '';
+        document.getElementById('cfgWaveQrPreview').classList.add('hidden');
+        document.getElementById('cfgWaveQrPlaceholder').classList.remove('hidden');
+      } else {
+        tempOmQrData = '';
+        document.getElementById('cfgOmQrPreview').classList.add('hidden');
+        document.getElementById('cfgOmQrPlaceholder').classList.remove('hidden');
+      }
+    }
+
+    // 11. PAYMENT SELECT POPULATION & DIGITAL RECEIPT
+    function populatePayMemberSelect() {
+      const select = document.getElementById('payMemberSelect');
+      if (!select) return;
+      const currentVal = select.value || String(appState.selectedMemberId);
+      select.innerHTML = '';
+
+      appState.members.forEach(m => {
+        const paidCount = m.payments.filter(Boolean).length;
+        const opt = document.createElement('option');
+        opt.value = String(m.id);
+        opt.textContent = `#${String(m.id).padStart(2, '0')} — ${m.prenom} ${m.nom} (${m.telephone}) [${paidCount}/12]`;
+        select.appendChild(opt);
+      });
+
+      if (appState.members.some(m => String(m.id) === currentVal)) {
+        select.value = currentVal;
+      }
+      updatePaymentPreview();
+    }
+
+    function renderReceipt(tx) {
+      document.getElementById('receipt-ref').textContent = `RÉF: ${escapeHTML(tx.id)}`;
+      const isWave = tx.operator === 'Wave';
+      document.getElementById('receiptBody').innerHTML = `
+        <div class="text-left space-y-2.5 text-xs">
+          <div class="flex items-center justify-between">
+            <span class="text-slate-500">Statut :</span>
+            <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-extrabold">VALIDÉ &amp; COCHÉ ✔</span>
+          </div>
+          <div class="flex items-center justify-between">
+            <span class="text-slate-500">Membre :</span>
+            <span class="font-bold text-royal-900">${escapeHTML(tx.memberName)}</span>
+          </div>
+          <div class="flex items-center justify-between">
+            <span class="text-slate-500">Canal :</span>
+            <span class="font-bold ${isWave ? 'text-sky-700' : 'text-orange-700'}">${escapeHTML(tx.operator)}</span>
+          </div>
+          <div class="flex items-center justify-between">
+            <span class="text-slate-500">Montant crédité :</span>
+            <span class="font-extrabold text-emerald-700 text-sm">${formatFCFA(tx.amount)}</span>
+          </div>
+          <div class="pt-2 border-t border-slate-100">
+            <span class="text-slate-500 block mb-1">Mensualités pointées :</span>
+            <p class="font-bold text-royal-900">${escapeHTML(tx.months.join(', '))}</p>
+          </div>
+          <div class="pt-2 border-t border-slate-100 flex items-center justify-between text-[10px] text-slate-400 font-mono">
+            <span>${escapeHTML(tx.date)}</span>
+            <span>SHA-256: ${escapeHTML(tx.seal)}</span>
+          </div>
+        </div>
+      `;
+    }
+
+    // 12. INTERACTIVE POINTAGE TABLE (TAB 3)
+    function toggleMemberMonth(memberId, monthIndex) {
+      if (!isAdminUnlocked) {
+        openAdminAuthModal(() => toggleMemberMonth(memberId, monthIndex));
+        return;
+      }
+      const member = appState.members.find(m => m.id === memberId);
+      if (!member) return;
+
+      member.payments[monthIndex] = !member.payments[monthIndex];
+      saveState();
+      refreshAllUI();
+      showToast(
+        `${member.prenom} ${member.nom} — ${MONTHS[monthIndex]} : ${member.payments[monthIndex] ? 'Coché ✔ (Payé)' : 'Décoché'}`,
+        member.payments[monthIndex] ? 'success' : 'info'
+      );
+    }
+
+    function renderPointageTable() {
+      const tbody = document.getElementById('pointageTableBody');
+      const tfoot = document.getElementById('pointageTableFoot');
+      if (!tbody || !tfoot) return;
+
+      tbody.innerHTML = '';
+      const monthlyTotals = Array(12).fill(0);
+      let grandTotalPaidMonths = 0;
+
+      appState.members.forEach(m => {
+        const paidMonths = m.payments.filter(Boolean).length;
+        grandTotalPaidMonths += paidMonths;
+        const memberTotal = paidMonths * MONTHLY_FEE;
+
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-gold-100/25 transition';
+
+        let monthCells = '';
+        m.payments.forEach((isPaid, idx) => {
+          if (isPaid) monthlyTotals[idx]++;
+          monthCells += `
+            <td class="py-2 px-1.5 border-r border-slate-200 text-center">
+              <button type="button" onclick="toggleMemberMonth(${m.id}, ${idx})" class="w-7 h-7 rounded-lg inline-flex items-center justify-center transition cursor-pointer ${
+                isPaid
+                  ? 'bg-emerald-500 text-white font-bold shadow-2xs hover:bg-emerald-600'
+                  : 'bg-slate-100 text-slate-300 hover:bg-gold-100 hover:text-gold-700'
+              }">
+                ${isPaid ? '✔' : '·'}
+              </button>
+            </td>
+          `;
+        });
+
+        tr.innerHTML = `
+          <td class="py-2.5 px-2.5 border-r border-slate-200 text-center font-mono font-bold text-slate-600 sticky left-0 bg-white z-10">${m.id}</td>
+          <td class="py-2.5 px-3 border-r border-slate-200 font-bold text-royal-900 sticky left-9 bg-white z-10">${escapeHTML(m.nom)}</td>
+          <td class="py-2.5 px-3 border-r border-slate-200 text-slate-700">${escapeHTML(m.prenom)}</td>
+          <td class="py-2.5 px-3 border-r border-slate-200 text-slate-600">${escapeHTML(m.adresse)}</td>
+          <td class="py-2.5 px-3 border-r border-slate-200 font-mono text-slate-600">${formatPhoneDisplay(m.telephone)}</td>
+          ${monthCells}
+          <td class="py-2.5 px-3 border-r border-slate-200 text-center font-bold ${paidMonths > 0 ? 'text-gold-700 bg-gold-100/40' : 'text-slate-400'}">${paidMonths}</td>
+          <td class="py-2.5 px-3 border-r border-slate-200 text-right font-extrabold ${memberTotal > 0 ? 'text-emerald-700 bg-emerald-50/30' : 'text-slate-400'}">${memberTotal.toLocaleString('fr-FR')} F</td>
+          <td class="admin-only-control ${isAdminUnlocked ? '' : 'hidden'} py-2 px-2 text-center bg-white">
+            <div class="inline-flex items-center justify-center gap-1">
+              <button type="button" onclick="openEditMemberModal(${m.id})" title="Modifier" class="p-1.5 rounded-lg bg-slate-100 hover:bg-gold-200 text-royal-900 transition cursor-pointer">
+                <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+              </button>
+              <button type="button" onclick="openDeleteMemberModal(${m.id})" title="Supprimer" class="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-200 text-rose-700 transition cursor-pointer">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      let footCells = '';
+      monthlyTotals.forEach(count => {
+        footCells += `<td class="py-3 px-1.5 border-r border-gold-500/30 text-center text-royal-900">${count}</td>`;
+      });
+
+      tfoot.innerHTML = `
+        <tr>
+          <td colspan="5" class="py-3 px-3 border-r border-gold-500/30 text-right uppercase text-[11px] tracking-wider sticky left-0 bg-gold-100 z-10">Total Cotisants / Mois :</td>
+          ${footCells}
+          <td class="py-3 px-3 border-r border-gold-500/30 text-center text-royal-950">${grandTotalPaidMonths}</td>
+          <td class="py-3 px-3 border-r border-gold-500/30 text-right text-emerald-700">${(grandTotalPaidMonths * MONTHLY_FEE).toLocaleString('fr-FR')} F</td>
+          <td class="admin-only-control ${isAdminUnlocked ? '' : 'hidden'} py-3 px-2 text-center text-[10px] text-slate-500">—</td>
+        </tr>
+      `;
+    }
+
+    // 13. ANALYTICS & SECURITY AUDIT LOG (TAB 4)
+    function renderAnalytics() {
+      const barsContainer = document.getElementById('monthlySynthesisBars');
+      barsContainer.innerHTML = '';
+
+      const targetPerMonth = MAX_MEMBERS * MONTHLY_FEE;
+
+      MONTHS.forEach((monthLabel, idx) => {
+        const paidCount = appState.members.filter(m => m.payments[idx]).length;
+        const collected = paidCount * MONTHLY_FEE;
+        const pct = Math.min(100, Math.round((collected / targetPerMonth) * 100));
+
+        const row = document.createElement('div');
+        row.className = 'space-y-1';
+        row.innerHTML = `
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-bold text-slate-700">${escapeHTML(monthLabel)}</span>
+            <div class="flex items-center gap-3">
+              <span class="text-slate-500">${paidCount} / ${appState.members.length} membres</span>
+              <span class="font-extrabold text-royal-900 w-24 text-right">${collected.toLocaleString('fr-FR')} F</span>
+            </div>
+          </div>
+          <div class="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
+            <div class="bg-gradient-to-r from-gold-600 to-emerald-500 h-2 rounded-full transition-all duration-500" style="width: ${pct}%"></div>
+          </div>
+        `;
+        barsContainer.appendChild(row);
+      });
+
+      const txList = document.getElementById('transactionHistoryList');
+      document.getElementById('txCountBadge').textContent = `${appState.transactions.length} entrée(s)`;
+
+      if (appState.transactions.length === 0) {
+        txList.innerHTML = `
+          <div class="p-6 rounded-xl bg-slate-50 border border-slate-200/70 text-center text-xs text-slate-500">
+            Aucune transaction Mobile Money enregistrée pour le moment.
+          </div>
+        `;
+        return;
+      }
+
+      txList.innerHTML = '';
+      appState.transactions.forEach(tx => {
+        const isWave = tx.operator === 'Wave';
+        const item = document.createElement('div');
+        item.className = 'p-3.5 rounded-xl border border-slate-200 bg-slate-50/60 space-y-1.5';
+        item.innerHTML = `
+          <div class="flex items-center justify-between">
+            <span class="inline-flex items-center gap-1.5 text-xs font-bold ${isWave ? 'text-sky-700' : 'text-orange-700'}">
+              <span class="w-2 h-2 rounded-full ${isWave ? 'bg-wave' : 'bg-om'}"></span>
+              ${escapeHTML(tx.operator)} • ${escapeHTML(tx.id)}
+            </span>
+            <span class="text-xs font-extrabold text-emerald-700">+${formatFCFA(tx.amount)}</span>
+          </div>
+          <p class="text-xs font-bold text-royal-900">${escapeHTML(tx.memberName)} <span class="font-normal text-slate-500">(${escapeHTML(tx.phone)})</span></p>
+          <div class="flex items-center justify-between text-[11px] text-slate-500">
+            <span>Mois : ${escapeHTML(tx.months.join(', '))}</span>
+            <span class="font-mono text-[10px] text-gold-700">SHA:${escapeHTML(tx.seal || 'OK')}</span>
+          </div>
+        `;
+        txList.appendChild(item);
+      });
+    }
+
+    // 14. EXCEL IMPORT & EXPORT + SIGNED BACKUP
+    function handleExcelImport(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const data = new Uint8Array(e.target.result);
+          const workbook = XLSX.read(data, { type: 'array' });
+
+          const sheetName = workbook.SheetNames.includes('Pointage') ? 'Pointage' : workbook.SheetNames[0];
+          const worksheet = workbook.Sheets[sheetName];
+          const rows = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: '' });
+
+          let headerRowIndex = -1;
+          for (let r = 0; r < rows.length; r++) {
+            const rowStr = rows[r].map(c => String(c).toLowerCase()).join('|');
+            if (rowStr.includes('nom') && (rowStr.includes('prénom') || rowStr.includes('prenom'))) {
+              headerRowIndex = r;
+              break;
+            }
+          }
+
+          if (headerRowIndex === -1) {
+            showToast("Format Excel non reconnu : en-tête 'Nom / Prénom' introuvable.", 'error');
+            return;
+          }
+
+          const importedMembers = [];
+          for (let r = headerRowIndex + 1; r < rows.length; r++) {
+            const row = rows[r];
+            const idVal = Number(row[0]);
+            const nom = String(row[1] || '').trim();
+            const prenom = String(row[2] || '').trim();
+            const adresse = String(row[3] || '').trim();
+            const telephone = String(row[4] || '').trim();
+
+            if (!nom && !prenom) continue;
+            if (nom.toLowerCase().includes('total')) continue;
+
+            const payments = [];
+            for (let m = 0; m < 12; m++) {
+              const cellVal = String(row[5 + m] || '').trim().toLowerCase();
+              const isChecked = cellVal === '✔' || cellVal === '✓' || cellVal === 'x' || cellVal === '1' || cellVal === 'oui' || cellVal === 'payé' || cellVal === 'true';
+              payments.push(isChecked);
+            }
+
+            importedMembers.push({
+              id: idVal || importedMembers.length + 1,
+              nom,
+              prenom,
+              adresse,
+              telephone,
+              payments
+            });
+          }
+
+          if (importedMembers.length === 0) {
+            showToast('Aucun membre valide trouvé dans le fichier Excel.', 'warning');
+            return;
+          }
+
+          appState.members = importedMembers;
+          appState.selectedMemberId = importedMembers[0].id;
+          saveState();
+          refreshAllUI();
+          showToast(`${importedMembers.length} membres importés avec succès depuis ${file.name} !`, 'success');
+        } catch (err) {
+          console.error(err);
+          showToast('Erreur lors de la lecture du fichier Excel.', 'error');
+        } finally {
+          event.target.value = '';
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function exportToExcel() {
+      try {
+        const wb = XLSX.utils.book_new();
+
+        const pointageData = [
+          ['GROUPE LES ÉLITES DU BËLBË — « UNE SEULE FAMILLE, UNE GRANDE FORCE. » — POINTAGE (500 FCFA / MOIS)'],
+          ['Période : Décembre 2025 à Novembre 2026', '', '', '', '', `Wave Trésorier : ${appState.treasurerConfig.waveNumber}`, '', '', `OM Trésorier : ${appState.treasurerConfig.omNumber}`],
+          [],
+          ['N°', 'Nom', 'Prénom', 'Adresse', 'Téléphone', ...MONTHS, 'Mois Payés', 'Total Versé (FCFA)']
+        ];
+
+        const monthCounts = Array(12).fill(0);
+        let totalPaidMonthsAll = 0;
+
+        appState.members.forEach(m => {
+          const paidCount = m.payments.filter(Boolean).length;
+          totalPaidMonthsAll += paidCount;
+          const marks = m.payments.map((p, idx) => {
+            if (p) monthCounts[idx]++;
+            return p ? '✔' : '';
+          });
+
+          pointageData.push([
+            m.id,
+            m.nom,
+            m.prenom,
+            m.adresse,
+            m.telephone,
+            ...marks,
+            paidCount,
+            paidCount * MONTHLY_FEE
+          ]);
+        });
+
+        pointageData.push([
+          '', 'TOTAL COTISANTS', '', '', '',
+          ...monthCounts,
+          totalPaidMonthsAll,
+          totalPaidMonthsAll * MONTHLY_FEE
+        ]);
+
+        const wsPointage = XLSX.utils.aoa_to_sheet(pointageData);
+        wsPointage['!cols'] = [
+          { wch: 5 }, { wch: 16 }, { wch: 22 }, { wch: 15 }, { wch: 14 },
+          ...Array(12).fill({ wch: 10 }),
+          { wch: 12 }, { wch: 18 }
+        ];
+        XLSX.utils.book_append_sheet(wb, wsPointage, 'Pointage');
+
+        const suiviData = [
+          ['SUIVI FINANCIER INDIVIDUEL — LES ÉLITES DU BËLBË'],
+          [],
+          ['N°', 'Nom Complet', 'Localité', 'Téléphone', 'Mois Payés', 'Mois Restants', 'Total Versé (FCFA)', 'Reste à Payer (FCFA)', 'Statut']
+        ];
+
+        appState.members.forEach(m => {
+          const paidCount = m.payments.filter(Boolean).length;
+          const remCount = 12 - paidCount;
+          const status = paidCount === 12 ? 'Soldé (À jour)' : paidCount > 0 ? 'En cours' : 'Aucun versement';
+          suiviData.push([
+            m.id,
+            `${m.prenom} ${m.nom}`,
+            m.adresse,
+            m.telephone,
+            paidCount,
+            remCount,
+            paidCount * MONTHLY_FEE,
+            remCount * MONTHLY_FEE,
+            status
+          ]);
+        });
+
+        const wsSuivi = XLSX.utils.aoa_to_sheet(suiviData);
+        wsSuivi['!cols'] = [
+          { wch: 5 }, { wch: 28 }, { wch: 15 }, { wch: 14 },
+          { wch: 12 }, { wch: 14 }, { wch: 18 }, { wch: 20 }, { wch: 18 }
+        ];
+        XLSX.utils.book_append_sheet(wb, wsSuivi, 'Suivi_Financier');
+
+        const syntheseData = [
+          ['SYNTHÈSE MENSUELLE DES ENCAISSEMENTS — LES ÉLITES DU BËLBË'],
+          [],
+          ['Mois', 'Cotisants Payés', 'Membres Inscrits', 'Montant Encaissé (FCFA)', 'Objectif Max 50 Membres (FCFA)', 'Taux Recouvrement (Inscrits)']
+        ];
+
+        MONTHS.forEach((mLabel, idx) => {
+          const paid = monthCounts[idx];
+          const amount = paid * MONTHLY_FEE;
+          const rate = appState.members.length > 0 ? Math.round((paid / appState.members.length) * 100) + '%' : '0%';
+          syntheseData.push([
+            mLabel,
+            paid,
+            appState.members.length,
+            amount,
+            MAX_MEMBERS * MONTHLY_FEE,
+            rate
+          ]);
+        });
+
+        const wsSynthese = XLSX.utils.aoa_to_sheet(syntheseData);
+        wsSynthese['!cols'] = [
+          { wch: 14 }, { wch: 16 }, { wch: 18 }, { wch: 24 }, { wch: 28 }, { wch: 26 }
+        ];
+        XLSX.utils.book_append_sheet(wb, wsSynthese, 'Synthese_Mensuelle');
+
+        XLSX.writeFile(wb, EXPORT_FILENAME);
+        showToast(`Fichier ${EXPORT_FILENAME} téléchargé avec succès !`, 'success');
+      } catch (err) {
+        console.error(err);
+        showToast('Erreur lors de la génération du fichier Excel.', 'error');
+      }
+    }
+
+    async function exportEncryptedBackup() {
+      const payloadStr = JSON.stringify({
+        group: 'Les Élites du Bëlbë',
+        exportedAt: new Date().toISOString(),
+        members: appState.members,
+        transactions: appState.transactions
+      });
+      const checksum = await sha256Hex(payloadStr);
+      const signedPackage = JSON.stringify({ sha256Signature: checksum, data: JSON.parse(payloadStr) }, null, 2);
+
+      const blob = new Blob([signedPackage], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Sauvegarde_Securisee_Elites_Belbe_${new Date().toISOString().slice(0,10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Sauvegarde signée SHA-256 téléchargée !', 'success');
+    }
+
+    // 15. MODALS (BRAND LOGO, CONFIG TREASURER & ADD MEMBER)
+    function renderBrandIdentity() {
+      const customLogo = appState.treasurerConfig.customLogoDataUrl;
+      const headerImg = document.getElementById('headerCustomLogoImg');
+      const headerSvg = document.getElementById('headerDefaultLogoSvg');
+      const nameEl = document.getElementById('headerGroupNameDisplay');
+      const mottoEl = document.getElementById('headerGroupMottoDisplay');
+
+      if (headerImg && headerSvg) {
+        if (customLogo) {
+          headerImg.src = customLogo;
+          headerImg.classList.remove('hidden');
+          headerSvg.classList.add('hidden');
+        } else {
+          headerImg.classList.add('hidden');
+          headerSvg.classList.remove('hidden');
+        }
+      }
+
+      if (nameEl && appState.treasurerConfig.groupName) {
+        nameEl.textContent = appState.treasurerConfig.groupName.toUpperCase();
+      }
+      if (mottoEl && appState.treasurerConfig.groupMotto) {
+        mottoEl.textContent = `« ${appState.treasurerConfig.groupMotto} »`;
+      }
+    }
+
+    function handleLogoImageUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const img = new Image();
+        img.onload = function() {
+          const maxDim = 320;
+          let width = img.width;
+          let height = img.height;
+          if (width > maxDim || height > maxDim) {
+            if (width > height) {
+              height = Math.round((height * maxDim) / width);
+              width = maxDim;
+            } else {
+              width = Math.round((width * maxDim) / height);
+              height = maxDim;
+            }
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, width, height);
+          tempLogoData = canvas.toDataURL('image/png', 0.9);
+
+          document.getElementById('cfgLogoPreview').src = tempLogoData;
+          document.getElementById('cfgLogoPreview').classList.remove('hidden');
+          document.getElementById('cfgLogoDefaultBadge').classList.add('hidden');
+          showToast('Nouveau logo chargé ! Cliquez sur Enregistrer la configuration.', 'info');
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function clearCustomLogo() {
+      tempLogoData = '';
+      document.getElementById('cfgLogoPreview').classList.add('hidden');
+      document.getElementById('cfgLogoDefaultBadge').classList.remove('hidden');
+      showToast('Blason royal par défaut sélectionné.', 'info');
+    }
+
+    function openConfigModal() {
+      requireAdminAction(() => {
+        document.getElementById('cfgHolderName').value = appState.treasurerConfig.holder;
+        document.getElementById('cfgGroupName').value = appState.treasurerConfig.groupName || 'Les Élites du Bëlbë';
+        document.getElementById('cfgGroupMotto').value = appState.treasurerConfig.groupMotto || 'Une seule famille, une grande force.';
+        document.getElementById('cfgWaveNumber').value = appState.treasurerConfig.waveNumber;
+        document.getElementById('cfgOmNumber').value = appState.treasurerConfig.omNumber;
+
+        tempLogoData = appState.treasurerConfig.customLogoDataUrl || '';
+        tempWaveQrData = appState.treasurerConfig.waveQrDataUrl || '';
+        tempOmQrData = appState.treasurerConfig.omQrDataUrl || '';
+
+        if (tempLogoData) {
+          document.getElementById('cfgLogoPreview').src = tempLogoData;
+          document.getElementById('cfgLogoPreview').classList.remove('hidden');
+          document.getElementById('cfgLogoDefaultBadge').classList.add('hidden');
+        } else {
+          document.getElementById('cfgLogoPreview').classList.add('hidden');
+          document.getElementById('cfgLogoDefaultBadge').classList.remove('hidden');
+        }
+
+        if (tempWaveQrData) {
+          document.getElementById('cfgWaveQrPreview').src = tempWaveQrData;
+          document.getElementById('cfgWaveQrPreview').classList.remove('hidden');
+          document.getElementById('cfgWaveQrPlaceholder').classList.add('hidden');
+        } else {
+          document.getElementById('cfgWaveQrPreview').classList.add('hidden');
+          document.getElementById('cfgWaveQrPlaceholder').classList.remove('hidden');
+        }
+
+        if (tempOmQrData) {
+          document.getElementById('cfgOmQrPreview').src = tempOmQrData;
+          document.getElementById('cfgOmQrPreview').classList.remove('hidden');
+          document.getElementById('cfgOmQrPlaceholder').classList.add('hidden');
+        } else {
+          document.getElementById('cfgOmQrPreview').classList.add('hidden');
+          document.getElementById('cfgOmQrPlaceholder').classList.remove('hidden');
+        }
+
+        document.getElementById('configModal').classList.remove('hidden');
+        if (typeof lucide !== 'undefined') lucide.createIcons();
+      });
+    }
+
+    function closeConfigModal() {
+      document.getElementById('configModal').classList.add('hidden');
+    }
+
+    function saveTreasurerConfig(event) {
+      event.preventDefault();
+      if (!isAdminUnlocked) {
+        showToast('Accès refusé : réservé à l’Administrateur.', 'error');
+        return;
+      }
+      appState.treasurerConfig.holder = document.getElementById('cfgHolderName').value.trim();
+      appState.treasurerConfig.groupName = document.getElementById('cfgGroupName').value.trim();
+      appState.treasurerConfig.groupMotto = document.getElementById('cfgGroupMotto').value.trim();
+      appState.treasurerConfig.customLogoDataUrl = tempLogoData;
+      appState.treasurerConfig.waveNumber = document.getElementById('cfgWaveNumber').value.trim();
+      appState.treasurerConfig.omNumber = document.getElementById('cfgOmNumber').value.trim();
+      appState.treasurerConfig.waveQrDataUrl = tempWaveQrData;
+      appState.treasurerConfig.omQrDataUrl = tempOmQrData;
+
+      saveState();
+      renderBrandIdentity();
+      updateKPIs();
+      renderActiveQrCode();
+      closeConfigModal();
+      showToast('Logo officiel, profil administrateur et QR Codes enregistrés avec succès !', 'success');
+    }
+
+    function openAddMemberModal() {
+      if (!isAdminUnlocked) {
+        openAdminAuthModal(openAddMemberModal);
+        return;
+      }
+      if (appState.members.length >= MAX_MEMBERS) {
+        showToast('La limite maximale de 50 membres est atteinte.', 'warning');
+        return;
+      }
+      const nextId = appState.members.reduce((max, m) => Math.max(max, m.id), 0) + 1;
+      const idInput = document.getElementById('newMemberId');
+      if (idInput) idInput.value = Math.min(MAX_MEMBERS, nextId);
+      document.getElementById('addMemberModal').classList.remove('hidden');
+      if (typeof lucide !== 'undefined') lucide.createIcons();
+    }
+
+    function closeAddMemberModal() {
+      document.getElementById('addMemberModal').classList.add('hidden');
+    }
+
+    function handleAddMember(event) {
+      event.preventDefault();
+      if (!isAdminUnlocked) {
+        showToast('Accès refusé : l’ajout de membres est réservé à l’Administrateur.', 'error');
+        closeAddMemberModal();
+        return;
+      }
+      if (appState.members.length >= MAX_MEMBERS) return;
+
+      const requestedId = Number(document.getElementById('newMemberId')?.value) || (appState.members.length + 1);
+      const nom = document.getElementById('newMemberNom').value.trim().toUpperCase();
+      const prenom = document.getElementById('newMemberPrenom').value.trim();
+      const adresse = document.getElementById('newMemberAdresse').value.trim();
+      const telephone = normalizePhone(document.getElementById('newMemberTel').value);
+
+      if (telephone.length < 9) {
+        showToast('Veuillez saisir un numéro de téléphone valide (9 chiffres).', 'warning');
+        return;
+      }
+
+      const duplicatePhone = appState.members.find(m => normalizePhone(m.telephone) === telephone);
+      if (duplicatePhone) {
+        showToast(`Ce numéro appartient déjà à ${duplicatePhone.prenom} ${duplicatePhone.nom} (#${duplicatePhone.id}).`, 'error');
+        return;
+      }
+
+      const newMember = {
+        id: Math.max(1, Math.min(MAX_MEMBERS, requestedId)),
+        nom,
+        prenom,
+        adresse,
+        telephone,
+        payments: Array(12).fill(false)
+      };
+
+      const insertIdx = Math.min(appState.members.length, Math.max(0, newMember.id - 1));
+      appState.members.splice(insertIdx, 0, newMember);
+      appState.members.forEach((m, idx) => { m.id = idx + 1; });
+
+      appState.selectedMemberId = newMember.id;
+      saveState();
+      refreshAllUI();
+      closeAddMemberModal();
+      event.target.reset();
+      showToast(`${prenom} ${nom} (#${newMember.id}) ajouté à la famille Les Élites du Bëlbë !`, 'success');
+    }
+
+    // 15B. EDIT & DELETE MEMBER (ADMIN ONLY)
+    function openEditMemberModal(memberId) {
+      requireAdminAction(() => {
+        const member = appState.members.find(m => m.id === Number(memberId));
+        if (!member) return;
+
+        const paidCount = member.payments.filter(Boolean).length;
+        document.getElementById('editMemberOriginalId').value = member.id;
+        document.getElementById('editMemberId').value = member.id;
+        document.getElementById('editMemberNom').value = member.nom;
+        document.getElementById('editMemberPrenom').value = member.prenom;
+        document.getElementById('editMemberAdresse').value = member.adresse;
+        document.getElementById('editMemberTel').value = member.telephone;
+        document.getElementById('editMemberPaidSummary').textContent = `${paidCount}/12 mois (${formatFCFA(paidCount * MONTHLY_FEE)})`;
+
+        document.getElementById('editMemberModal').classList.remove('hidden');
+        if (typeof lucide !== 'undefined') lucide.createIcons();
+      });
+    }
+
+    function closeEditMemberModal() {
+      document.getElementById('editMemberModal').classList.add('hidden');
+    }
+
+    function handleEditMember(event) {
+      event.preventDefault();
+      if (!isAdminUnlocked) {
+        showToast('Accès refusé : la modification est réservée à l’Administrateur.', 'error');
+        closeEditMemberModal();
+        return;
+      }
+
+      const originalId = Number(document.getElementById('editMemberOriginalId').value);
+      const memberIndex = appState.members.findIndex(m => m.id === originalId);
+      if (memberIndex === -1) return;
+
+      const newOrderId = Math.max(1, Math.min(appState.members.length, Number(document.getElementById('editMemberId').value) || originalId));
+      const nom = document.getElementById('editMemberNom').value.trim().toUpperCase();
+      const prenom = document.getElementById('editMemberPrenom').value.trim();
+      const adresse = document.getElementById('editMemberAdresse').value.trim();
+      const telephone = normalizePhone(document.getElementById('editMemberTel').value);
+
+      if (telephone.length < 9) {
+        showToast('Veuillez saisir un numéro de téléphone valide (9 chiffres).', 'warning');
+        return;
+      }
+
+      const duplicatePhone = appState.members.find(m => m.id !== originalId && normalizePhone(m.telephone) === telephone);
+      if (duplicatePhone) {
+        showToast(`Ce numéro appartient déjà à ${duplicatePhone.prenom} ${duplicatePhone.nom} (#${duplicatePhone.id}).`, 'error');
+        return;
+      }
+
+      const [member] = appState.members.splice(memberIndex, 1);
+      member.nom = nom;
+      member.prenom = prenom;
+      member.adresse = adresse;
+      member.telephone = telephone;
+
+      appState.members.splice(newOrderId - 1, 0, member);
+      appState.members.forEach((m, idx) => { m.id = idx + 1; });
+
+      appState.selectedMemberId = member.id;
+      saveState();
+      refreshAllUI();
+      closeEditMemberModal();
+      showToast(`Fiche de ${prenom} ${nom} (#${member.id}) mise à jour avec succès !`, 'success');
+    }
+
+    function openDeleteMemberModal(memberId) {
+      requireAdminAction(() => {
+        const member = appState.members.find(m => m.id === Number(memberId));
+        if (!member) return;
+
+        if (appState.members.length <= 1) {
+          showToast('Impossible de supprimer le dernier membre du groupe.', 'warning');
+          return;
+        }
+
+        const paidCount = member.payments.filter(Boolean).length;
+        document.getElementById('deleteMemberTargetId').value = member.id;
+        document.getElementById('deleteMemberNameDisplay').textContent = `#${String(member.id).padStart(2, '0')} — ${member.prenom} ${member.nom}`;
+        document.getElementById('deleteMemberDetailsDisplay').textContent = `Localité : ${member.adresse} • Tél : ${formatPhoneDisplay(member.telephone)}`;
+        document.getElementById('deleteMemberAmountDisplay').textContent = `Montant déjà cotisé : ${formatFCFA(paidCount * MONTHLY_FEE)} (${paidCount}/12 mois)`;
+
+        document.getElementById('deleteMemberModal').classList.remove('hidden');
+        if (typeof lucide !== 'undefined') lucide.createIcons();
+      });
+    }
+
+    function closeDeleteMemberModal() {
+      document.getElementById('deleteMemberModal').classList.add('hidden');
+    }
+
+    async function confirmDeleteMember() {
+      if (!isAdminUnlocked) {
+        showToast('Accès refusé : la suppression est réservée à l’Administrateur.', 'error');
+        closeDeleteMemberModal();
+        return;
+      }
+
+      const targetId = Number(document.getElementById('deleteMemberTargetId').value);
+      const idx = appState.members.findIndex(m => m.id === targetId);
+      if (idx === -1) return;
+
+      const removed = appState.members[idx];
+      const paidCount = removed.payments.filter(Boolean).length;
+
+      appState.members.splice(idx, 1);
+      appState.members.forEach((m, i) => { m.id = i + 1; });
+
+      if (appState.selectedMemberId === targetId || !appState.members.some(m => m.id === appState.selectedMemberId)) {
+        appState.selectedMemberId = appState.members[0]?.id || 1;
+      }
+
+      const timestamp = new Date().toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' });
+      const seal = (await sha256Hex(`DEL|${removed.nom}|${removed.telephone}|${timestamp}`)).slice(0, 12).toUpperCase();
+      appState.transactions.unshift({
+        id: `SUPPR-${Date.now().toString().slice(-5)}`,
+        date: timestamp,
+        memberId: targetId,
+        memberName: `[SUPPRIMÉ] ${removed.prenom} ${removed.nom}`,
+        phone: removed.telephone,
+        operator: 'Admin',
+        receiverNumber: appState.treasurerConfig.waveNumber,
+        amount: 0,
+        months: [`Retrait membre (${paidCount}/12 mois)`],
+        seal
+      });
+
+      saveState();
+      refreshAllUI();
+      closeDeleteMemberModal();
+      showToast(`Membre ${removed.prenom} ${removed.nom} supprimé et numérotation mise à jour.`, 'info');
+    }
+
+    // 16. MASTER REFRESH & INITIALIZATION
+    function refreshAllUI() {
+      renderBrandIdentity();
+      updateSecurityUI();
+      updateKPIs();
+      populateCityFilter();
+      renderSpotlight();
+      renderMemberCards();
+      renderPointageTable();
+      populatePayMemberSelect();
+      renderActiveQrCode();
+      renderAnalytics();
+      if (typeof lucide !== 'undefined') lucide.createIcons();
+    }
+
+    window.addEventListener('DOMContentLoaded', async () => {
+      await initState();
+      refreshAllUI();
+      if (window.__firebaseSDK) {
+        await initCloudSync();
+      } else {
+        window.addEventListener('firebase-sdk-ready', () => initCloudSync(), { once: true });
+      }
+    });
+  </script>
+</body>
+</html>
