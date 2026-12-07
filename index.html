@@ -456,7 +456,7 @@
 
           <div id="memberPaymentInfoCard" class="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-start gap-2.5">
             <i data-lucide="info" class="w-4 h-4 text-amber-600 shrink-0 mt-0.5"></i>
-            <span>Effectuez d'abord votre dépôt Wave ou Orange Money sur le compte officiel ci-dessous, puis saisissez votre référence de transaction pour activer le pointage automatique.</span>
+            <span><strong>Mode Visiteur :</strong> vous pouvez consulter le QR Code et préparer une demande, mais <strong>seul l'Administrateur</strong> peut valider et enregistrer officiellement le paiement dans le pointage.</span>
           </div>
 
           <!-- Operator Selector -->
@@ -573,9 +573,9 @@
                 <button type="button" onclick="fillSampleSms('Wave')" class="px-2.5 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-[11px] font-bold cursor-pointer">Exemple SMS Wave</button>
                 <button type="button" onclick="fillSampleSms('OM')" class="px-2.5 py-1.5 rounded-lg bg-orange-50 hover:bg-orange-100 text-orange-800 border border-orange-200 text-[11px] font-bold cursor-pointer">Exemple SMS OM</button>
               </div>
-              <button type="button" onclick="parseAndApplySmsWebhook()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-royal-900 hover:bg-royal-800 text-gold-300 text-xs font-extrabold cursor-pointer">
-                <i data-lucide="cpu" class="w-3.5 h-3.5 text-gold-400"></i>
-                <span>Analyser &amp; Cocher</span>
+              <button type="button" onclick="requireAdminAction(parseAndApplySmsWebhook)" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-royal-900 hover:bg-royal-800 text-gold-300 text-xs font-extrabold cursor-pointer">
+                <i data-lucide="lock" class="w-3.5 h-3.5 text-gold-400"></i>
+                <span>Valider SMS (Admin)</span>
               </button>
             </div>
           </div>
@@ -2083,6 +2083,12 @@
     }
 
     async function applyAutoCheckPayment(member, monthsCount, operator, txRef) {
+      if (!isAdminUnlocked) {
+        showToast('Accès refusé : seul l’Administrateur peut valider et enregistrer un paiement.', 'error');
+        openAdminAuthModal();
+        return false;
+      }
+
       const cleanRef = String(txRef || '').trim().toUpperCase();
       if (cleanRef && appState.security.usedTxRefs.includes(cleanRef)) {
         showToast(`Sécurité Anti-Doublon : la référence "${cleanRef}" a déjà été enregistrée !`, 'error');
@@ -2132,6 +2138,11 @@
 
     async function processMobilePayment(event) {
       event.preventDefault();
+      if (!isAdminUnlocked) {
+        openAdminAuthModal(() => processMobilePayment(event));
+        return;
+      }
+
       const memberId = Number(document.getElementById('payMemberSelect').value);
       const member = appState.members.find(m => m.id === memberId);
       if (!member) return;
@@ -2156,6 +2167,11 @@
     }
 
     async function parseAndApplySmsWebhook() {
+      if (!isAdminUnlocked) {
+        openAdminAuthModal(parseAndApplySmsWebhook);
+        return;
+      }
+
       const text = document.getElementById('smsWebhookInput').value.trim();
       if (!text) {
         showToast('Veuillez coller le SMS de confirmation Wave ou Orange Money.', 'warning');
